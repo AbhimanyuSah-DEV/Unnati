@@ -36,6 +36,7 @@ export function AppShell({
   user,
   onLanguageChange,
   onFocusComplete,
+  onStartTour,
   onLogout,
   headerTitle,
   headerSubtitle,
@@ -46,6 +47,7 @@ export function AppShell({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const handleNav = (id) => {
     navigate(id);
@@ -75,6 +77,7 @@ export function AppShell({
                 <button
                   key={item.id}
                   type="button"
+                  data-tour={item.id}
                   onClick={() => handleNav(item.id)}
                   className={`w-full flex items-center gap-3 px-3.5 h-11 rounded-[12px] text-[14px] font-semibold transition-all duration-150 ${
                     active
@@ -95,6 +98,7 @@ export function AppShell({
 
             <button
               type="button"
+              data-tour="voice"
               onClick={() => handleNav('voice')}
               className={`w-full flex items-center gap-3 px-3.5 h-11 rounded-[12px] text-[14px] font-semibold transition-all duration-150 mt-1 ${
                 route === 'voice'
@@ -111,6 +115,7 @@ export function AppShell({
         <div className="p-3.5 border-t border-border/80 space-y-1">
           <button
             type="button"
+            data-tour="profile"
             onClick={() => handleNav('profile')}
             className={`w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium transition-colors ${
               route === 'profile'
@@ -121,14 +126,45 @@ export function AppShell({
             <Settings className="w-[18px] h-[18px]" strokeWidth={1.9} />
             <span>{t(user.language, 'nav.profile')}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => alert('Unnati Help Center: Ask your AI Tutor anytime or reach out to support@unnati.edu.in')}
-            className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium text-text-secondary hover:bg-background hover:text-text-primary transition-colors"
-          >
-            <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            <span>{t(user.language, 'nav.help')}</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setHelpOpen((v) => !v)}
+              className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium text-text-secondary hover:bg-background hover:text-text-primary transition-colors"
+            >
+              <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.9} />
+              <span>{t(user.language, 'nav.help')}</span>
+            </button>
+            {helpOpen && (
+              <div className="absolute left-0 bottom-[calc(100%+8px)] w-[224px] bg-surface border border-border rounded-[14px] shadow-elevated p-3.5 z-50 space-y-2.5 animate-fade-up">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[13px] font-bold text-text-primary">{t(user.language, 'tour.helpTitle')}</p>
+                    <p className="text-[11.5px] text-text-secondary mt-0.5 leading-snug">{t(user.language, 'tour.helpSub')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHelpOpen(false)}
+                    aria-label="Close help"
+                    className="p-0.5 rounded text-text-secondary hover:bg-background"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHelpOpen(false);
+                    onStartTour?.();
+                  }}
+                  className="unnati-btn-primary w-full h-9 text-[12.5px]"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{t(user.language, 'tour.replay')}</span>
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onLogout}
@@ -199,6 +235,17 @@ export function AppShell({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onStartTour?.();
+                }}
+                className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[14px] font-semibold text-primary hover:bg-light-green/60"
+              >
+                <HelpCircle className="w-4 h-4" />
+                <span>{t(user.language, 'tour.replay')}</span>
+              </button>
+              <button
+                type="button"
                 onClick={onLogout}
                 className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[14px] text-text-secondary hover:bg-red-50 hover:text-red-700"
               >
@@ -253,10 +300,12 @@ export function AppShell({
             </span>
 
             {/* Built-in Pomodoro Focus Timer */}
-            <StudyTimer language={user.language} onSessionComplete={onFocusComplete} />
+            <div data-tour="timer">
+              <StudyTimer language={user.language} onSessionComplete={onFocusComplete} />
+            </div>
 
             {/* Language Selector */}
-            <div className="relative flex items-center">
+            <div data-tour="language" className="relative flex items-center">
               <Globe className="w-3.5 h-3.5 text-primary absolute left-2.5 pointer-events-none" />
               <select
                 aria-label="Preferred AI Language"

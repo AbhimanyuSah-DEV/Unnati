@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   flashcards: 'unnati_flashcards_v1',
   activity: 'unnati_recent_activity_v1',
   focusMinutes: 'unnati_focus_minutes_v1',
+  tourSeen: 'unnati_tour_completed_v1',
 };
 
 // Clear any legacy client-side key that older builds stored in localStorage

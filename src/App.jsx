@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AppShell } from './components/AppShell';
+import { GuidedTour } from './components/GuidedTour';
 import { LandingPage } from './pages/LandingPage';
 import { AuthOnboardingPage } from './pages/AuthOnboardingPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -157,6 +158,68 @@ export default function App() {
   const [activity, setActivity] = useState(() => loadActivity([]));
   const [readingEvents, setReadingEvents] = useState([]);
   const [focusStats, setFocusStats] = useState(() => loadFocusStats());
+  const [tourOpen, setTourOpen] = useState(false);
+
+  // Show the guided walkthrough on every login/new visit unless the student chose "Don't show again"
+  const maybeShowTourOnLogin = () => {
+    const neverShow = loadJSON(STORAGE_KEYS.tourSeen, false);
+    if (!neverShow) {
+      setTimeout(() => setTourOpen(true), 450);
+    }
+  };
+
+  useEffect(() => {
+    if (route === 'dashboard') {
+      const neverShow = loadJSON(STORAGE_KEYS.tourSeen, false);
+      let shownThisSession = false;
+      try {
+        shownThisSession = sessionStorage.getItem('unnati_tour_session_shown') === '1';
+      } catch {
+        shownThisSession = false;
+      }
+      if (!neverShow && !shownThisSession) {
+        const timer = setTimeout(() => setTourOpen(true), 450);
+        return () => clearTimeout(timer);
+      }
+    }
+    return undefined;
+  }, [route]);
+
+  const handleFinishTour = () => {
+    setTourOpen(false);
+    try {
+      sessionStorage.setItem('unnati_tour_session_shown', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleNeverShowTourAgain = () => {
+    setTourOpen(false);
+    saveJSON(STORAGE_KEYS.tourSeen, true);
+    try {
+      sessionStorage.setItem('unnati_tour_session_shown', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLogout = () => {
+    try {
+      sessionStorage.removeItem('unnati_tour_session_shown');
+    } catch {
+      // ignore
+    }
+    setTourOpen(false);
+    navigate('landing');
+  };
+
+  const handleReplayTour = () => {
+    if (route !== 'dashboard') {
+      navigate('dashboard');
+    }
+    setTimeout(() => setTourOpen(true), 220);
+  };
 
   // --- Educator Dashboard state (separate from student state) ---
   const [educatorSub, setEducatorSub] = useState(initialHash.educatorSub || 'overview');
@@ -393,7 +456,13 @@ export default function App() {
         }}
         onComplete={(profile) => {
           setUser(profile);
+          try {
+            sessionStorage.removeItem('unnati_tour_session_shown');
+          } catch {
+            // ignore
+          }
           navigate('dashboard');
+          maybeShowTourOnLogin();
         }}
       />
     );
@@ -554,7 +623,8 @@ export default function App() {
       user={user}
       onLanguageChange={handleLanguageChange}
       onFocusComplete={handleFocusComplete}
-      onLogout={() => navigate('landing')}
+      onStartTour={handleReplayTour}
+      onLogout={handleLogout}
       headerTitle={meta.title}
       headerSubtitle={meta.subtitle}
       showSearch={meta.showSearch}
@@ -639,9 +709,15 @@ export default function App() {
         <ProfilePage
           user={user}
           onUpdateUser={setUser}
-          onLogout={() => navigate('landing')}
+          onLogout={handleLogout}
         />
       )}
+      <GuidedTour
+        open={tourOpen}
+        language={user.language}
+        onComplete={handleFinishTour}
+        onNeverShowAgain={handleNeverShowTourAgain}
+      />
     </AppShell>
   );
 }

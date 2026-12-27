@@ -1,0 +1,16 @@
+{
+  "name": "UNNATI — Learn Smarter. Grow Further.",
+  "short_name": "UNNATI",
+  "description": "AI-powered personalised learning companion for Maharashtra State Board (Balbharati) students.",
+  "start_url": "/#dashboard",
+  "display": "standalone",
+  "background_color": "#F7F8F4",
+  "theme_color": "#176B50",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

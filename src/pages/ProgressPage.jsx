@@ -9,6 +9,8 @@ import {
   ArrowRight,
   RotateCcw,
   Sparkles,
+  Printer,
+  Download,
 } from 'lucide-react';
 import { SUBJECT_CARDS, WEEKLY_STUDY_DATA } from '../data/unnatiData';
 import { QUIZ_BANK } from '../services/aiService';
@@ -88,14 +90,48 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
         </div>
 
         {activeTab === 'overview' && (
-          <button
-            type="button"
-            onClick={() => startQuiz('Science')}
-            className="unnati-btn-primary h-10 px-5 text-[13.5px]"
-          >
-            <Target className="w-4 h-4" />
-            <span>Take a Quick Quiz</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="unnati-btn-secondary h-10 px-4 text-[13px]"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Report</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const payload = {
+                  platform: 'UNNATI',
+                  exportedAt: new Date().toISOString(),
+                  accuracyPercent: accuracyPct,
+                  quizStats,
+                  readingProgress,
+                  weeklyStudyMinutes: WEEKLY_STUDY_DATA,
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `unnati-progress-report-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="unnati-btn-secondary h-10 px-4 text-[13px]"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export JSON</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => startQuiz('Science')}
+              className="unnati-btn-primary h-10 px-5 text-[13.5px]"
+            >
+              <Target className="w-4 h-4" />
+              <span>Take a Quick Quiz</span>
+            </button>
+          </div>
         )}
       </div>
 

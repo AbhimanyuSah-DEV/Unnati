@@ -14,14 +14,17 @@ import {
   X,
   Globe,
   Mic,
+  Layers,
 } from 'lucide-react';
 import { UnnatiLogo } from './UnnatiLogo';
+import { StudyTimer } from './StudyTimer';
 import { LANGUAGES } from '../data/unnatiData';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'library', label: 'My Library', icon: BookOpen },
   { id: 'tutor', label: 'AI Tutor', icon: Sparkles },
+  { id: 'flashcards', label: 'Flashcards', icon: Layers },
   { id: 'progress', label: 'My Progress', icon: TrendingUp },
   { id: 'planner', label: 'Study Planner', icon: CalendarCheck },
 ];
@@ -31,6 +34,7 @@ export function AppShell({
   navigate,
   user,
   onLanguageChange,
+  onFocusComplete,
   onLogout,
   headerTitle,
   headerSubtitle,
@@ -246,6 +250,9 @@ export function AppShell({
             <span className="hidden xl:inline-flex items-center px-3 h-9 rounded-full bg-light-green/70 text-primary text-[12px] font-semibold">
               {user.board.replace(' State Board', '')} • {user.standard}
             </span>
+
+            {/* Built-in Pomodoro Focus Timer */}
+            <StudyTimer onSessionComplete={onFocusComplete} />
 
             {/* Language Selector */}
             <div className="relative flex items-center">

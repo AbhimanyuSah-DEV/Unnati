@@ -27,6 +27,7 @@ const SUBJECT_ICONS = {
 export function DashboardPage({
   user,
   tasks,
+  activity,
   readingProgress = {},
   quizStats,
   onToggleTask,
@@ -37,6 +38,7 @@ export function DashboardPage({
   onOpenPlanner,
   onOpenQuiz,
 }) {
+  const activityFeed = activity && activity.length > 0 ? activity : RECENT_ACTIVITY;
   const sciProgress = readingProgress['sci-8'];
   const continuePage = sciProgress?.page ?? 28;
   const continueTotal = sciProgress?.totalPages ?? 45;
@@ -282,9 +284,9 @@ export function DashboardPage({
             <span className="text-[12px] font-semibold text-text-secondary">This week</span>
           </div>
           <div className="space-y-4">
-            {RECENT_ACTIVITY.map((act, idx) => (
+            {activityFeed.slice(0, 5).map((act, idx) => (
               <div key={act.id} className="flex items-start gap-3.5 relative">
-                {idx !== RECENT_ACTIVITY.length - 1 && (
+                {idx !== Math.min(activityFeed.length, 5) - 1 && (
                   <div className="absolute left-[15px] top-8 bottom-[-16px] w-[1.5px] bg-border" />
                 )}
                 <div

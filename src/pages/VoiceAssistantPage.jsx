@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { LANGUAGES, VOICE_SAMPLES } from '../data/unnatiData';
 import { generateDoubtAnswer } from '../services/aiService';
+import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import {
   isRecognitionSupported,
   isTtsSupported,
@@ -88,20 +89,33 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
     }
   };
 
-  const respondToQuery = (spokenText) => {
+  const respondToQuery = async (spokenText) => {
     setStudentLine(spokenText);
     setVoiceState('THINKING');
-    setTimeout(() => {
-      const reply = generateDoubtAnswer({
+
+    let reply = null;
+    if (isGeminiConfigured()) {
+      reply = await callGeminiTutor({
+        prompt: spokenText,
+        language: user.language,
+        subject: 'Science',
+        standard: user.standard,
+        page: 28,
+        mode: 'simple',
+      });
+    }
+    if (!reply) {
+      await new Promise((r) => setTimeout(r, 700));
+      reply = generateDoubtAnswer({
         question: spokenText,
         language: user.language,
         subject: 'Science',
         page: 28,
       });
-      const combined = `${reply.heading} ${reply.text} ${reply.bullets?.[0] || ''}`;
-      setAiLine(combined);
-      speakExplanation(combined);
-    }, 900);
+    }
+    const combined = `${reply.heading} ${reply.text} ${reply.bullets?.[0] || ''}`;
+    setAiLine(combined);
+    speakExplanation(combined);
   };
 
   const beginListening = () => {

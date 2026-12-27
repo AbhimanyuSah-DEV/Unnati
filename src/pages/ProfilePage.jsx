@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Shield, Bell, Lock, LogOut, Save } from 'lucide-react';
+import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { STANDARDS, LANGUAGES } from '../data/unnatiData';
+import { getGeminiApiKey, setGeminiApiKey } from '../services/storageService';
 
 export function ProfilePage({ user, onUpdateUser, onLogout }) {
   const [form, setForm] = useState({
@@ -13,10 +14,13 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
     dailyReminder: true,
   });
   const [savedToast, setSavedToast] = useState(false);
+  const [geminiKey, setGeminiKeyInput] = useState(() => getGeminiApiKey());
+  const [showKey, setShowKey] = useState(false);
 
   const handleSave = (e) => {
     e.preventDefault();
     const clean = form.fullName.trim() || user.fullName;
+    setGeminiApiKey(geminiKey);
     onUpdateUser({
       ...user,
       fullName: clean,
@@ -145,6 +149,64 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
               ))}
             </select>
           </div>
+        </div>
+      </div>
+
+      {/* Optional Live Gemini AI Integration */}
+      <div className="unnati-card p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-light-green text-primary flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-[17px] font-bold text-text-primary">AI Engine (Optional Gemini API)</h3>
+              <p className="text-[13px] text-text-secondary">
+                Connect your own Gemini API key to enable live textbook explanations, chat, and voice answers. Stored only in your browser.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+              geminiKey.trim()
+                ? 'bg-light-green text-primary'
+                : 'bg-background border border-border text-text-secondary'
+            }`}
+          >
+            {geminiKey.trim() ? 'Live Gemini Ready' : 'Smart Offline Tutor'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={geminiKey}
+              onChange={(e) => setGeminiKeyInput(e.target.value)}
+              placeholder="Paste AIza... Gemini API key (leave blank for offline demo)"
+              className="unnati-input pr-11 font-mono text-[13px]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              aria-label={showKey ? 'Hide API key' : 'Show API key'}
+              className="absolute right-3 top-3 text-text-secondary hover:text-primary"
+            >
+              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          {geminiKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setGeminiKeyInput('');
+                setGeminiApiKey('');
+              }}
+              className="unnati-btn-secondary h-11 px-4 text-[13px]"
+            >
+              Clear
+            </button>
+          )}
         </div>
       </div>
 

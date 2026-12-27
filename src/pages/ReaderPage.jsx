@@ -28,15 +28,21 @@ import {
   FileText,
   ExternalLink,
   Trophy,
+  Search,
+  Loader2,
+  Quote,
 } from 'lucide-react';
 import { TEXTBOOKS, READER_PAGES, LANGUAGES } from '../data/unnatiData';
+import { PdfViewer } from '../components/PdfViewer';
 import { loadBookmarks, saveBookmarks } from '../services/storageService';
 import { getPageExplanation, generateDoubtAnswer } from '../services/aiService';
+import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import { speakText, stopSpeaking } from '../services/voiceService';
 
 export function ReaderPage({
   bookId = 'sci-8',
-  initialPage = 28,
+  books = TEXTBOOKS,
+  initialPage = 1,
   user,
   onLanguageChange,
   onProgressUpdate,
@@ -45,46 +51,88 @@ export function ReaderPage({
   onOpenTutor,
   onOpenQuiz,
 }) {
-  const book = TEXTBOOKS.find((b) => b.id === bookId) || TEXTBOOKS[0];
-  const [page, setPage] = useState(initialPage || book.lastVisitedPage || 28);
-  const [pdfPage, setPdfPage] = useState(1);
+  const book = books.find((b) => b.id === bookId) || books[0] || TEXTBOOKS[0];
+  const [totalPages, setTotalPages] = useState(book.totalPages || 45);
+  const [page, setPage] = useState(() => (book.pdfUrl ? Math.max(1, initialPage || 1) : initialPage || 28));
   const [zoom, setZoom] = useState(100);
-  const [bookmarkedPages, setBookmarkedPages] = useState(() => loadBookmarks(book.id, [28, 24]));
+  const [bookmarkedPages, setBookmarkedPages] = useState(() => loadBookmarks(book.id, [1, 28]));
   const [aiOpen, setAiOpen] = useState(true);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [expandedChapter, setExpandedChapter] = useState(book.activeChapterId || 'ch-4');
   const [aiMode, setAiMode] = useState('simple');
-  const [selectedText, setSelectedText] = useState(true);
+  const [selectedQuote, setSelectedQuote] = useState('');
   const [doubtInput, setDoubtInput] = useState('');
   const [customAnswer, setCustomAnswer] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [viewMode, setViewMode] = useState(book.pdfUrl ? 'pdf' : 'notes');
 
+  // In-book PDF full-text search
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchTrigger, setSearchTrigger] = useState(0);
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+
+  const geminiLive = isGeminiConfigured();
+
   useEffect(() => {
     setViewMode(book.pdfUrl ? 'pdf' : 'notes');
-    setBookmarkedPages(loadBookmarks(book.id, [28, 24]));
+    setTotalPages(book.totalPages || 45);
+    setPage(book.pdfUrl ? Math.max(1, initialPage || 1) : initialPage || 28);
+    setSearchOpen(false);
+    setSearchQuery('');
+    setBookmarkedPages(loadBookmarks(book.id, [1, 28]));
     setExpandedChapter(book.activeChapterId || book.chapters[0]?.id || '');
     setCustomAnswer(null);
+    setSelectedQuote('');
+    setSearchResults([]);
     stopSpeaking();
     setSpeaking(false);
-  }, [book.id, book.pdfUrl, book.activeChapterId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.id, initialPage]);
 
   useEffect(() => {
     saveBookmarks(book.id, bookmarkedPages);
   }, [book.id, bookmarkedPages]);
 
-  // Persist reading progress whenever page changes
   useEffect(() => {
-    onProgressUpdate?.(book.id, page, book.totalPages || 45);
+    onProgressUpdate?.(book.id, page, totalPages);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.id, page]);
+  }, [book.id, page, totalPages]);
 
-  // Cleanup audio on unmount
   useEffect(() => {
     return () => stopSpeaking();
   }, []);
+
+  const jumpToPage = (target) => {
+    const clamped = Math.max(1, Math.min(totalPages || 45, Number(target) || 1));
+    setPage(clamped);
+  };
+
+  // Keyboard shortcuts: Left/Right page turn, +/- zoom, B bookmark, Esc clear search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') jumpToPage(page + 1);
+      else if (e.key === 'ArrowLeft') jumpToPage(page - 1);
+      else if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(160, z + 10));
+      else if (e.key === '-') setZoom((z) => Math.max(70, z - 10));
+      else if (e.key.toLowerCase() === 'b') {
+        setBookmarkedPages((prev) =>
+          prev.includes(page) ? prev.filter((p) => p !== page) : [...prev, page]
+        );
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, totalPages]);
 
   const pageData = READER_PAGES[page] || READER_PAGES[28];
   const isBookmarked = bookmarkedPages.includes(page);
@@ -114,40 +162,78 @@ export function ReaderPage({
       page,
     });
 
-  const handleModeClick = (mode) => {
+  const runAiRequest = async ({ mode, prompt = '', quote = '' }) => {
     stopSpeaking();
     setSpeaking(false);
-    setCustomAnswer(null);
-    setAiMode(mode);
     setAiOpen(true);
+    setMobileAiOpen(window.innerWidth < 1024);
+
+    if (geminiLive) {
+      setAiLoading(true);
+      const live = await callGeminiTutor({
+        prompt,
+        language: user.language,
+        subject: book.subject,
+        standard: user.standard,
+        page,
+        selectedQuote: quote,
+        mode,
+      });
+      setAiLoading(false);
+      if (live) {
+        setCustomAnswer({
+          title: live.heading,
+          body: live.text,
+          bullets: live.bullets,
+          citation: live.citation,
+          live: true,
+        });
+        return;
+      }
+    }
+
+    if (prompt || quote) {
+      const ans = generateDoubtAnswer({
+        question: prompt || quote.slice(0, 90),
+        language: user.language,
+        subject: book.subject,
+        page,
+      });
+      setCustomAnswer({
+        title: ans.heading,
+        body: ans.text,
+        bullets: ans.bullets,
+        citation: ans.citation,
+        live: false,
+      });
+    } else {
+      setCustomAnswer(null);
+      setAiMode(mode);
+    }
+  };
+
+  const handleTextSelected = (snippet) => {
+    setSelectedQuote(snippet);
+    runAiRequest({ mode: 'simple', prompt: `Explain this textbook excerpt simply.`, quote: snippet });
   };
 
   const handleAskDoubt = (e) => {
     e?.preventDefault();
     const q = doubtInput.trim();
-    stopSpeaking();
-    setSpeaking(false);
-    if (!q) {
-      setCustomAnswer(null);
-      setAiMode('simple');
-      setAiOpen(true);
-      setMobileAiOpen(true);
+    if (!q && !selectedQuote) {
+      runAiRequest({ mode: 'simple' });
       return;
     }
-    const ans = generateDoubtAnswer({
-      question: q,
-      language: user.language,
-      subject: book.subject,
-      page,
-    });
-    setCustomAnswer({
-      title: ans.heading,
-      body: ans.text,
-      bullets: ans.bullets,
-    });
     setDoubtInput('');
-    setAiOpen(true);
-    setMobileAiOpen(true);
+    runAiRequest({ mode: 'doubt', prompt: q, quote: selectedQuote });
+  };
+
+  const handlePdfSearch = (e) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    setSearching(true);
+    setSearchResults([]);
+    setSearchTrigger((n) => n + 1);
   };
 
   const handleListen = () => {
@@ -156,7 +242,7 @@ export function ReaderPage({
       setSpeaking(false);
       return;
     }
-    const spoken = `${activeResponse.title}. ${activeResponse.body} ${activeResponse.bullets.join('. ')}`;
+    const spoken = `${activeResponse.title}. ${activeResponse.body} ${(activeResponse.bullets || []).join('. ')}`;
     const started = speakText(spoken, user.language, {
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
@@ -166,16 +252,10 @@ export function ReaderPage({
   };
 
   const handleCopy = () => {
-    const text = `${activeResponse.title}\n${activeResponse.body}\n${activeResponse.bullets.map((b) => `• ${b}`).join('\n')}`;
+    const text = `${activeResponse.title}\n${activeResponse.body}\n${(activeResponse.bullets || []).map((b) => `• ${b}`).join('\n')}`;
     navigator.clipboard?.writeText(text).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
-  };
-
-  const jumpToPage = (target) => {
-    const clamped = Math.max(1, Math.min(book.totalPages || 45, target));
-    setPage(clamped);
-    setPdfPage(clamped);
   };
 
   const renderAiPanelContent = (isMobile = false) => (
@@ -183,8 +263,12 @@ export function ReaderPage({
       <div className="space-y-3.5 overflow-y-auto pr-0.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-[15.5px] font-bold text-text-primary">Your AI Learning Companion</h2>
-            <p className="text-[12.5px] text-text-secondary">Need help understanding this page?</p>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15.5px] font-bold text-text-primary">AI Learning Companion</h2>
+            </div>
+            <p className="text-[12px] text-text-secondary">
+              {geminiLive ? 'Connected to live Gemini AI' : 'Smart offline tutor • Add API key in Profile'}
+            </p>
           </div>
           <button
             type="button"
@@ -197,11 +281,34 @@ export function ReaderPage({
         </div>
 
         {/* Context Badge */}
-        <div className="px-3 py-2 rounded-[10px] bg-light-green text-on-light-green text-[12px] font-bold">
-          {user.standard} → {book.subject} → Page {page}
+        <div className="px-3 py-2 rounded-[10px] bg-light-green text-on-light-green text-[12px] font-bold flex items-center justify-between gap-2">
+          <span className="truncate">
+            {user.standard} → {book.subject} → Page {page}
+          </span>
+          {geminiLive && (
+            <span className="px-1.5 py-0.5 rounded bg-primary text-white text-[9.5px] font-extrabold uppercase shrink-0">
+              Live
+            </span>
+          )}
         </div>
 
-        {/* 5 Quick Action Buttons */}
+        {/* Selected Quote Chip */}
+        {selectedQuote && (
+          <div className="p-2.5 rounded-[10px] bg-amber-soft/75 border border-amber-accent/50 flex items-start gap-2">
+            <Quote className="w-3.5 h-3.5 text-amber-dark shrink-0 mt-0.5" />
+            <p className="text-[11.5px] text-amber-dark line-clamp-2 flex-1">{selectedQuote}</p>
+            <button
+              type="button"
+              onClick={() => setSelectedQuote('')}
+              aria-label="Clear selected excerpt"
+              className="text-amber-dark/70 hover:text-amber-dark"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Quick Action Buttons */}
         <div className="grid grid-cols-2 gap-1.5">
           {[
             { id: 'simple', label: 'Explain Simply', icon: Lightbulb },
@@ -215,7 +322,7 @@ export function ReaderPage({
               <button
                 key={btn.id}
                 type="button"
-                onClick={() => handleModeClick(btn.id)}
+                onClick={() => runAiRequest({ mode: btn.id, quote: selectedQuote })}
                 className={`flex items-center gap-1.5 px-2.5 py-2 rounded-[10px] border text-[12px] font-semibold text-left transition-all ${
                   active
                     ? 'border-primary bg-light-green text-primary'
@@ -247,54 +354,65 @@ export function ReaderPage({
 
         {/* AI Response Card */}
         <div className="bg-background border border-border rounded-[14px] p-3.5 space-y-2.5">
-          <p className="text-[13.5px] font-bold text-primary leading-snug">{activeResponse.title}</p>
-          <p className="text-[13px] text-text-primary leading-relaxed">{activeResponse.body}</p>
-          <ul className="list-disc pl-4 space-y-1 text-[12.5px] text-text-secondary leading-relaxed">
-            {activeResponse.bullets.map((b, i) => (
-              <li key={i}>{b}</li>
-            ))}
-          </ul>
-          <p className="text-[11.5px] font-semibold text-text-secondary pt-2 border-t border-border">
-            Source: {book.subject} Balbharati, Page {page}.
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={handleListen}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-colors ${
-                speaking
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-surface border-border text-text-primary hover:border-primary'
-              }`}
-            >
-              {speaking ? (
-                <>
-                  <VolumeX className="w-3.5 h-3.5" />
-                  <span>Stop</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="w-3.5 h-3.5 text-primary" />
-                  <span>Listen</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-text-primary hover:border-primary text-[11.5px] font-semibold transition-colors"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTutor}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-primary hover:bg-light-green text-[11.5px] font-semibold transition-colors"
-            >
-              <span>Follow-up</span>
-            </button>
-          </div>
+          {aiLoading ? (
+            <div className="py-6 flex flex-col items-center justify-center gap-2 text-primary">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="text-[12.5px] font-semibold">Thinking with Gemini AI...</span>
+            </div>
+          ) : (
+            <>
+              <p className="text-[13.5px] font-bold text-primary leading-snug">
+                {activeResponse.title}
+              </p>
+              <p className="text-[13px] text-text-primary leading-relaxed">{activeResponse.body}</p>
+              <ul className="list-disc pl-4 space-y-1 text-[12.5px] text-text-secondary leading-relaxed">
+                {(activeResponse.bullets || []).map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+              <p className="text-[11px] font-semibold text-text-secondary pt-2 border-t border-border">
+                {activeResponse.citation || `Source: ${book.subject} Balbharati, Page ${page}.`}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleListen}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold transition-colors ${
+                    speaking
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-surface border-border text-text-primary hover:border-primary'
+                  }`}
+                >
+                  {speaking ? (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5" />
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-primary" />
+                      <span>Listen</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-text-primary hover:border-primary text-[11.5px] font-semibold transition-colors"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenTutor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-primary hover:bg-light-green text-[11.5px] font-semibold transition-colors"
+                >
+                  <span>Follow-up</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -351,12 +469,27 @@ export function ReaderPage({
               <span className="text-primary font-semibold">{book.title}</span>
             </nav>
             <p className="text-[14.5px] sm:text-[15.5px] font-bold text-text-primary truncate leading-tight">
-              {book.title} — {book.standard} • Page {page}
+              {book.title} — {book.standard} • Page {page} of {totalPages}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {book.pdfUrl && viewMode === 'pdf' && (
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label="Search inside textbook"
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-[10px] border transition-colors ${
+                searchOpen
+                  ? 'bg-light-green border-primary/40 text-primary'
+                  : 'bg-surface border-border text-text-secondary hover:bg-light-green hover:text-primary'
+              }`}
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          )}
+
           <select
             aria-label="Reader AI language"
             value={user.language}
@@ -474,7 +607,7 @@ export function ReaderPage({
                 Bookmarks
               </h3>
               {bookmarkedPages.length === 0 ? (
-                <p className="text-[12px] text-text-secondary px-2">No bookmarks yet.</p>
+                <p className="text-[12px] text-text-secondary px-2">Press B to bookmark any page.</p>
               ) : (
                 <ul className="space-y-1">
                   {bookmarkedPages.map((p) => (
@@ -485,9 +618,7 @@ export function ReaderPage({
                         className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[12.5px] text-text-secondary hover:bg-background hover:text-primary text-left"
                       >
                         <Bookmark className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span className="truncate tabular-nums">
-                          Page {p} {p === 28 ? '— Resistance' : p === 24 ? '— Dry Cell' : ''}
-                        </span>
+                        <span className="truncate tabular-nums">Page {p}</span>
                       </button>
                     </li>
                   ))}
@@ -496,21 +627,67 @@ export function ReaderPage({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-border">
-            <p className="text-[11.5px] font-bold text-text-secondary uppercase tracking-wider">
-              Reading Progress
+          <div className="pt-4 border-t border-border space-y-1">
+            <p className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
+              Shortcuts
             </p>
-            <p className="text-[12.5px] text-primary font-bold mt-1 tabular-nums">
-              Page {page} of {book.totalPages || 45}
+            <p className="text-[11.5px] text-text-secondary">
+              ← / → Turn page • +/- Zoom • B Bookmark
             </p>
           </div>
         </aside>
 
-        {/* CENTRE: Real Balbharati PDF or Interactive Notes Sheet */}
+        {/* CENTRE: Canvas PDF Reader (pdf.js) or AI Notes Sheet */}
         <main className="flex-1 min-w-0 flex flex-col items-center p-4 sm:p-6 lg:p-8 gap-4 overflow-y-auto">
+          {/* In-book PDF Full-Text Search Bar */}
+          {searchOpen && viewMode === 'pdf' && book.pdfUrl && (
+            <div className="w-full max-w-4xl bg-surface border border-border rounded-[14px] px-3.5 py-2.5 shadow-sm animate-fade-up space-y-2">
+              <form onSubmit={handlePdfSearch} className="flex items-center gap-2">
+                <Search className="w-4 h-4 text-text-secondary shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Search words inside ${book.title}...`}
+                  className="flex-1 h-9 px-3 rounded-[10px] border border-border bg-background text-[13px] focus:outline-none focus:border-primary focus:bg-white"
+                />
+                <button type="submit" className="unnati-btn-primary h-9 px-4 text-[12.5px]">
+                  {searching ? 'Searching...' : 'Find'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  className="p-2 rounded-lg text-text-secondary hover:bg-background"
+                  aria-label="Close search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </form>
+              {searchResults.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {searchResults.map((res, idx) => (
+                    <button
+                      key={`${res.page}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        jumpToPage(res.page);
+                        setSearchOpen(false);
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-light-green/75 hover:bg-primary hover:text-white text-primary text-[11.5px] font-bold transition-colors"
+                      title={res.snippet}
+                    >
+                      Page {res.page}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Controls Bar */}
           <div className="w-full max-w-4xl bg-surface border border-border rounded-[14px] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {book.pdfUrl && (
                 <div className="inline-flex items-center p-0.5 rounded-[10px] bg-background border border-border mr-1">
                   <button
@@ -540,99 +717,96 @@ export function ReaderPage({
                 </div>
               )}
 
-              {viewMode === 'notes' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => jumpToPage(Math.max(26, page - 1))}
-                    aria-label="Previous page"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <div className="flex items-center gap-1.5 text-[13px] text-text-primary tabular-nums">
-                    <span>Page</span>
-                    <input
-                      type="number"
-                      value={page}
-                      min={1}
-                      max={book.totalPages || 45}
-                      onChange={(e) => jumpToPage(Number(e.target.value) || 28)}
-                      className="w-12 h-8 px-1.5 rounded-lg border border-border text-center font-bold text-[12.5px]"
-                    />
-                    <span className="text-text-secondary">of {book.totalPages || 45}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => jumpToPage(Math.min(book.totalPages || 45, page + 1))}
-                    aria-label="Next page"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </>
-              ) : (
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary">
-                  <span>{book.title}</span>
-                  <span>•</span>
-                  <span className="text-primary">{book.fileSize}</span>
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={() => jumpToPage(page - 1)}
+                aria-label="Previous page"
+                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-1.5 text-[13px] text-text-primary tabular-nums">
+                <span>Page</span>
+                <input
+                  type="number"
+                  value={page}
+                  min={1}
+                  max={totalPages}
+                  onChange={(e) => jumpToPage(Number(e.target.value) || 1)}
+                  className="w-14 h-8 px-1.5 rounded-lg border border-border text-center font-bold text-[12.5px]"
+                />
+                <span className="text-text-secondary">of {totalPages}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => jumpToPage(page + 1)}
+                aria-label="Next page"
+                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="flex items-center gap-1.5">
-              {viewMode === 'pdf' && book.pdfUrl ? (
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(70, z - 10))}
+                aria-label="Zoom out"
+                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="text-[12.5px] font-bold text-text-primary tabular-nums w-11 text-center">
+                {zoom}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(160, z + 10))}
+                aria-label="Zoom in"
+                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(100)}
+                className="px-2.5 h-8 rounded-lg border border-border text-[12px] font-semibold text-text-secondary hover:bg-light-green hover:text-primary transition-colors"
+              >
+                Fit Width
+              </button>
+              {book.pdfUrl && (
                 <a
-                  href={`${book.pdfUrl}#page=${pdfPage}`}
+                  href={`${book.pdfUrl}#page=${page}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-border bg-surface text-[12px] font-semibold text-primary hover:bg-light-green transition-colors"
+                  aria-label="Open PDF in new tab"
+                  className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border bg-surface text-primary hover:bg-light-green transition-colors"
+                  title="Open PDF in new tab"
                 >
-                  <span>Open PDF Tab</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.max(85, z - 10))}
-                    aria-label="Zoom out"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-                  >
-                    <ZoomOut className="w-4 h-4" />
-                  </button>
-                  <span className="text-[12.5px] font-bold text-text-primary tabular-nums w-11 text-center">
-                    {zoom}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.min(125, z + 10))}
-                    aria-label="Zoom in"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-                  >
-                    <ZoomIn className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(100)}
-                    className="px-2.5 h-8 rounded-lg border border-border text-[12px] font-semibold text-text-secondary hover:bg-light-green hover:text-primary transition-colors"
-                  >
-                    Fit Width
-                  </button>
-                </>
               )}
             </div>
           </div>
 
           {viewMode === 'pdf' && book.pdfUrl ? (
-            <div className="w-full max-w-4xl flex-1 min-h-[70vh] bg-surface border border-border rounded-[16px] shadow-card overflow-hidden flex flex-col">
-              <iframe
-                key={`${book.pdfUrl}-${pdfPage}`}
-                src={`${book.pdfUrl}#page=${pdfPage}&toolbar=1&navpanes=0`}
-                title={`${book.title} — ${book.standard} Balbharati PDF`}
-                className="w-full flex-1 min-h-[680px] border-0 bg-white"
-              />
-            </div>
+            <PdfViewer
+              pdfUrl={book.pdfUrl}
+              pageNumber={page}
+              zoom={zoom}
+              searchQuery={searchQuery}
+              searchTrigger={searchTrigger}
+              onDocLoaded={(n) => {
+                setTotalPages(n);
+                if (page > n) setPage(1);
+              }}
+              onTextSelected={handleTextSelected}
+              onSearchResults={(results) => {
+                setSearching(false);
+                setSearchResults(results);
+                if (results[0]) jumpToPage(results[0].page);
+              }}
+            />
           ) : (
             <article
               className="w-full max-w-3xl bg-surface border border-border rounded-[16px] shadow-card p-6 sm:p-10 lg:p-12 flex flex-col gap-6 transition-transform origin-top"
@@ -652,14 +826,7 @@ export function ReaderPage({
 
                 <p className="text-[15.5px] leading-[1.78] text-text-primary">{pageData.intro}</p>
 
-                <div
-                  onClick={() => setSelectedText(true)}
-                  className={`rounded-[14px] p-4 sm:p-5 border transition-all cursor-pointer ${
-                    selectedText
-                      ? 'bg-light-green/65 border-primary/35'
-                      : 'bg-background border-border hover:border-primary/30'
-                  }`}
-                >
+                <div className="rounded-[14px] p-4 sm:p-5 border bg-light-green/65 border-primary/35">
                   <p className="text-[15.5px] leading-[1.78] text-text-primary">
                     <mark className="bg-amber-soft text-amber-dark px-1 py-0.5 rounded font-medium">
                       {pageData.highlight}
@@ -673,12 +840,7 @@ export function ReaderPage({
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCustomAnswer(null);
-                        setAiMode('simple');
-                        setAiOpen(true);
-                        if (window.innerWidth < 1024) setMobileAiOpen(true);
-                      }}
+                      onClick={() => handleTextSelected(pageData.highlight)}
                       className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-primary text-white hover:bg-primary-hover text-[12px] font-bold shadow-sm transition-colors"
                     >
                       <Sparkles className="w-3.5 h-3.5" />

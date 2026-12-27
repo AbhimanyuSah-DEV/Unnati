@@ -10,7 +10,8 @@ import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { DEFAULT_USER, INITIAL_TASKS, TEXTBOOKS } from './data/unnatiData';
+import { FlashcardsPage } from './pages/FlashcardsPage';
+import { DEFAULT_USER, INITIAL_TASKS, TEXTBOOKS, RECENT_ACTIVITY } from './data/unnatiData';
 import {
   STORAGE_KEYS,
   loadJSON,
@@ -19,6 +20,8 @@ import {
   saveBookProgress,
   loadQuizStats,
   recordQuizResult,
+  loadActivity,
+  logActivity,
 } from './services/storageService';
 import { stopSpeaking } from './services/voiceService';
 
@@ -31,6 +34,7 @@ const VALID_ROUTES = [
   'reader',
   'tutor',
   'voice',
+  'flashcards',
   'progress',
   'planner',
   'profile',
@@ -74,6 +78,15 @@ export default function App() {
   const [tasks, setTasks] = useState(() => loadJSON(STORAGE_KEYS.tasks, INITIAL_TASKS));
   const [readingProgress, setReadingProgress] = useState(() => loadReadingProgress({}));
   const [quizStats, setQuizStats] = useState(() => loadQuizStats());
+  const [customBooks, setCustomBooks] = useState([]);
+  const [activity, setActivity] = useState(() => loadActivity(RECENT_ACTIVITY));
+
+  const allBooks = [...customBooks, ...TEXTBOOKS];
+
+  const handleLogActivity = (title, subtitle, subject = 'Science') => {
+    const updated = logActivity(title, subtitle, subject, RECENT_ACTIVITY);
+    setActivity(updated);
+  };
 
   useEffect(() => {
     saveJSON(STORAGE_KEYS.profile, user);
@@ -115,10 +128,19 @@ export default function App() {
   };
 
   const handleOpenReader = (bookId = 'sci-8', page) => {
-    const book = TEXTBOOKS.find((b) => b.id === bookId) || TEXTBOOKS[0];
+    const book = allBooks.find((b) => b.id === bookId) || allBooks[0];
     const resolvedPage = page ?? readingProgress[bookId]?.page ?? book.lastVisitedPage ?? 1;
     setReaderState({ bookId: book.id, page: resolvedPage });
     navigate('reader', { bookId: book.id, page: resolvedPage });
+  };
+
+  const handleAddCustomBook = (book) => {
+    setCustomBooks((prev) => [book, ...prev]);
+    handleLogActivity(`Added ${book.title}`, `${book.subject} • ${book.fileSize} PDF`, book.subject);
+  };
+
+  const handleFocusComplete = (subject, minutes) => {
+    handleLogActivity(`Focused on ${subject} for ${minutes} min`, 'Completed Pomodoro session', 'Focus');
   };
 
   const handleProgressUpdate = (bookId, page, totalPages) => {
@@ -135,6 +157,7 @@ export default function App() {
   const handleQuizComplete = (subject, score, total) => {
     const updated = recordQuizResult(subject, score, total);
     setQuizStats(updated);
+    handleLogActivity(`Completed ${subject} Quiz`, `Scored ${score}/${total}`, subject);
   };
 
   const handleToggleTask = (id) => {
@@ -178,6 +201,7 @@ export default function App() {
     return (
       <ReaderPage
         bookId={readerState.bookId}
+        books={allBooks}
         initialPage={readerState.page}
         user={user}
         onLanguageChange={handleLanguageChange}
@@ -212,6 +236,11 @@ export default function App() {
       subtitle: 'Speak your doubts and listen to explanations.',
       showSearch: false,
     },
+    flashcards: {
+      title: 'Revision Flashcards',
+      subtitle: 'Flip, practice, and master key concepts with spaced repetition.',
+      showSearch: false,
+    },
     progress: {
       title: 'My Progress & Quizzes',
       subtitle: 'Track mastery, take chapter quizzes, and monitor your streak.',
@@ -237,6 +266,7 @@ export default function App() {
       navigate={navigate}
       user={user}
       onLanguageChange={handleLanguageChange}
+      onFocusComplete={handleFocusComplete}
       onLogout={() => navigate('landing')}
       headerTitle={meta.title}
       headerSubtitle={meta.subtitle}
@@ -248,6 +278,7 @@ export default function App() {
         <DashboardPage
           user={user}
           tasks={tasks}
+          activity={activity}
           readingProgress={readingProgress}
           quizStats={quizStats}
           onToggleTask={handleToggleTask}
@@ -263,6 +294,8 @@ export default function App() {
         <LibraryPage
           key={librarySubject}
           user={user}
+          customBooks={customBooks}
+          onAddCustomBook={handleAddCustomBook}
           readingProgress={readingProgress}
           initialSubject={librarySubject}
           globalSearch={librarySearch}
@@ -282,6 +315,9 @@ export default function App() {
           onLanguageChange={handleLanguageChange}
           onOpenTutor={() => navigate('tutor')}
         />
+      )}
+      {route === 'flashcards' && (
+        <FlashcardsPage user={user} onActivity={handleLogActivity} />
       )}
       {route === 'progress' && (
         <ProgressPage

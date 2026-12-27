@@ -7,7 +7,31 @@ export const STORAGE_KEYS = {
   progress: 'unnati_reading_progress_v1',
   quizStats: 'unnati_quiz_stats_v1',
   bookmarksPrefix: 'unnati_bookmarks_',
+  geminiKey: 'unnati_gemini_api_key_v1',
+  flashcards: 'unnati_flashcards_v1',
+  activity: 'unnati_recent_activity_v1',
+  focusMinutes: 'unnati_focus_minutes_v1',
 };
+
+export function getGeminiApiKey() {
+  try {
+    const envKey = import.meta?.env?.VITE_GEMINI_API_KEY;
+    if (envKey && envKey.trim()) return envKey.trim();
+    const stored = localStorage.getItem(STORAGE_KEYS.geminiKey);
+    return stored ? stored.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+export function setGeminiApiKey(key) {
+  try {
+    if (!key || !key.trim()) localStorage.removeItem(STORAGE_KEYS.geminiKey);
+    else localStorage.setItem(STORAGE_KEYS.geminiKey, key.trim());
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadJSON(key, fallback) {
   try {
@@ -74,5 +98,50 @@ export function recordQuizResult(subject, score, total) {
     ],
   };
   saveJSON(STORAGE_KEYS.quizStats, updated);
+  return updated;
+}
+
+export function loadActivity(fallback = []) {
+  return loadJSON(STORAGE_KEYS.activity, fallback);
+}
+
+export function logActivity(title, subtitle, subject = 'Science', fallback = []) {
+  const colorMap = {
+    Science: { color: '#176B50', bg: '#DDF2E7' },
+    Mathematics: { color: '#1E4E8C', bg: '#E8F1FF' },
+    English: { color: '#5B3A8C', bg: '#F2EAFE' },
+    Focus: { color: '#9A6300', bg: '#FFEEDC' },
+  };
+  const style = colorMap[subject] || colorMap.Science;
+  const current = loadActivity(fallback);
+  const updated = [
+    {
+      id: `act-${Date.now()}`,
+      title,
+      subtitle,
+      time: 'Just now',
+      color: style.color,
+      bg: style.bg,
+    },
+    ...current.slice(0, 7),
+  ];
+  saveJSON(STORAGE_KEYS.activity, updated);
+  return updated;
+}
+
+export function loadFocusStats() {
+  return loadJSON(STORAGE_KEYS.focusMinutes, {
+    totalMinutes: 340,
+    sessionsCompleted: 6,
+  });
+}
+
+export function recordFocusSession(minutes) {
+  const cur = loadFocusStats();
+  const updated = {
+    totalMinutes: cur.totalMinutes + minutes,
+    sessionsCompleted: cur.sessionsCompleted + 1,
+  };
+  saveJSON(STORAGE_KEYS.focusMinutes, updated);
   return updated;
 }

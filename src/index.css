@@ -129,3 +129,44 @@
     animation: none !important;
   }
 }
+
+/* pdf.js selectable text layer overlay */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pdf-text-layer span,
+.pdf-text-layer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdf-text-layer ::selection {
+  background: rgba(244, 184, 96, 0.48);
+  color: transparent;
+}
+
+/* Clean printable Progress Report layout */
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .unnati-card {
+    box-shadow: none !important;
+    border-color: #CBD5CF !important;
+    break-inside: avoid;
+  }
+}

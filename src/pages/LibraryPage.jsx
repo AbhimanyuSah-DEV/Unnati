@@ -1,19 +1,64 @@
-import React, { useMemo, useState } from 'react';
-import { Search, BookOpen, Clock, RotateCcw, GraduationCap, ExternalLink, FileText } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Search, BookOpen, Clock, RotateCcw, GraduationCap, ExternalLink, FileText, Upload } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
 import { TEXTBOOKS } from '../data/unnatiData';
 
 const SUBJECT_TABS = ['All', 'Science', 'Mathematics', 'English'];
 
-export function LibraryPage({ user, readingProgress = {}, initialSubject = 'All', globalSearch = '', onOpenReader }) {
+export function LibraryPage({
+  user,
+  customBooks = [],
+  onAddCustomBook,
+  readingProgress = {},
+  initialSubject = 'All',
+  globalSearch = '',
+  onOpenReader,
+}) {
   const [activeSubject, setActiveSubject] = useState(initialSubject);
   const [mediumFilter, setMediumFilter] = useState('All');
   const [localSearch, setLocalSearch] = useState(globalSearch);
+  const fileInputRef = useRef(null);
 
+  const allBooks = useMemo(() => [...customBooks, ...TEXTBOOKS], [customBooks]);
   const query = (localSearch || globalSearch).trim().toLowerCase();
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const subjectGuess = /math/i.test(cleanTitle)
+      ? 'Mathematics'
+      : /eng/i.test(cleanTitle)
+      ? 'English'
+      : 'Science';
+    const newBook = {
+      id: `custom-${Date.now()}`,
+      title: cleanTitle || 'Uploaded Textbook',
+      subtitle: `${cleanTitle} — Uploaded PDF`,
+      subject: subjectGuess,
+      medium: 'English',
+      standard: user.standard,
+      chaptersCount: 1,
+      completedChapters: 0,
+      totalPages: 100,
+      lastVisitedPage: 1,
+      progress: 5,
+      coverColor: subjectGuess === 'Mathematics' ? '#1E4E8C' : subjectGuess === 'English' ? '#5B3A8C' : '#176B50',
+      pdfUrl: url,
+      fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+      recentlyOpened: true,
+      activeChapterId: 'custom-ch-1',
+      isCustom: true,
+      chapters: [{ id: 'custom-ch-1', number: 1, title: cleanTitle || 'Full Textbook', completed: false, pages: [1], subtopics: [] }],
+    };
+    onAddCustomBook?.(newBook);
+    e.target.value = '';
+    onOpenReader(newBook.id, 1);
+  };
+
   const filteredBooks = useMemo(() => {
-    return TEXTBOOKS.filter((book) => {
+    return allBooks.filter((book) => {
       const matchSubject = activeSubject === 'All' || book.subject === activeSubject;
       const matchMedium = mediumFilter === 'All' || book.medium === mediumFilter;
       const matchQuery =
@@ -23,9 +68,9 @@ export function LibraryPage({ user, readingProgress = {}, initialSubject = 'All'
         book.subtitle.toLowerCase().includes(query);
       return matchSubject && matchMedium && matchQuery;
     });
-  }, [activeSubject, mediumFilter, query]);
+  }, [allBooks, activeSubject, mediumFilter, query]);
 
-  const recentBooks = TEXTBOOKS.filter((b) => b.recentlyOpened);
+  const recentBooks = allBooks.filter((b) => b.recentlyOpened).slice(0, 3);
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -44,15 +89,27 @@ export function LibraryPage({ user, readingProgress = {}, initialSubject = 'All'
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-[12.5px] font-semibold text-text-secondary">
-            Official Balbharati Prescribed Textbooks
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-primary text-white text-[12.5px] font-bold hover:bg-primary-hover transition-colors"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Add Textbook PDF</span>
+          </button>
           <a
             href="https://ebooks.ebalbharati.in/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-surface border border-primary/30 text-primary text-[12px] font-bold hover:bg-light-green transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-surface border border-primary/30 text-primary text-[12px] font-bold hover:bg-light-green transition-colors"
           >
             <span>More on eBalbharati</span>
             <ExternalLink className="w-3.5 h-3.5" />

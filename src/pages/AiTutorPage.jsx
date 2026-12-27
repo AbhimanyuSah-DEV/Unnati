@@ -10,9 +10,11 @@ import {
   Volume2,
   VolumeX,
   Trash2,
+  Loader2,
 } from 'lucide-react';
 import { INITIAL_CHAT_MESSAGES, TEXTBOOKS, LANGUAGES } from '../data/unnatiData';
 import { generateDoubtAnswer } from '../services/aiService';
+import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
 import { speakText, stopSpeaking } from '../services/voiceService';
 
@@ -67,8 +69,10 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
   );
   const [activeConvId, setActiveConvId] = useState(() => conversations[0]?.id || 'c1');
   const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState(null);
   const endRef = useRef(null);
+  const geminiLive = isGeminiConfigured();
 
   const activeConv =
     conversations.find((c) => c.id === activeConvId) || conversations[0] || DEFAULT_CONVERSATIONS[0];
@@ -92,24 +96,45 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
     );
   };
 
-  const sendMessage = (textToSend) => {
+  const sendMessage = async (textToSend) => {
     const text = (textToSend ?? input).trim();
-    if (!text) return;
+    if (!text || thinking) return;
     const studentMsg = { id: `u-${Date.now()}`, role: 'student', text };
-    const reply = generateDoubtAnswer({
-      question: text,
-      language: user.language,
-      subject: activeBook.subject,
-      page: 28,
-    });
-    const aiMsg = { id: `a-${Date.now() + 1}`, role: 'ai', ...reply };
-
+    setInput('');
     updateActiveConv((c) => ({
       ...c,
       title: c.messages.length <= 1 ? text.slice(0, 32) : c.title,
-      messages: [...c.messages, studentMsg, aiMsg],
+      messages: [...c.messages, studentMsg],
     }));
-    setInput('');
+
+    let reply = null;
+    if (geminiLive) {
+      setThinking(true);
+      reply = await callGeminiTutor({
+        prompt: text,
+        language: user.language,
+        subject: activeBook.subject,
+        standard: user.standard,
+        page: 28,
+        mode: 'doubt',
+      });
+      setThinking(false);
+    }
+
+    if (!reply) {
+      reply = generateDoubtAnswer({
+        question: text,
+        language: user.language,
+        subject: activeBook.subject,
+        page: 28,
+      });
+    }
+
+    const aiMsg = { id: `a-${Date.now() + 1}`, role: 'ai', ...reply };
+    updateActiveConv((c) => ({
+      ...c,
+      messages: [...c.messages, aiMsg],
+    }));
   };
 
   const handleNewChat = () => {
@@ -230,8 +255,17 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[16px] font-bold text-text-primary leading-tight">
-                Unnati AI Tutor
+              <h2 className="text-[16px] font-bold text-text-primary leading-tight flex items-center gap-2">
+                <span>Unnati AI Tutor</span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    geminiLive
+                      ? 'bg-primary text-white'
+                      : 'bg-background border border-border text-text-secondary'
+                  }`}
+                >
+                  {geminiLive ? 'Live Gemini' : 'Offline Tutor'}
+                </span>
               </h2>
               <p className="text-[12px] text-text-secondary truncate">
                 Your conversations are saved automatically on this device.
@@ -320,6 +354,14 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               )}
             </div>
           ))}
+          {thinking && (
+            <div className="flex justify-start">
+              <div className="rounded-[16px] rounded-bl-[4px] bg-surface border border-border px-4 py-3 shadow-sm flex items-center gap-2 text-[13px] font-semibold text-primary">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Thinking with Gemini AI...</span>
+              </div>
+            </div>
+          )}
           <div ref={endRef} />
 
           {/* Suggested Prompts */}

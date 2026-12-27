@@ -1,7 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FlaskConical, Calculator, BookOpenText } from 'lucide-react';
 
-export function BookCover({ subject, title, standard, medium, compact = false, coverColor, board }) {
+export function BookCover({
+  subject,
+  title,
+  standard,
+  medium,
+  compact = false,
+  coverColor,
+  board,
+  coverImage,
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showRealCover = Boolean(coverImage) && !imgFailed;
   const pubLabel = board === 'CBSE' ? 'NCERT' : 'Balbharati';
   const palette = {
     Science: {
@@ -27,6 +38,22 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
   const Icon = cfg.Icon;
 
   if (compact) {
+    if (showRealCover) {
+      return (
+        <div
+          className="w-[82px] h-[110px] rounded-[10px] shrink-0 shadow-sm border border-border overflow-hidden bg-white"
+          style={{ backgroundColor: cfg.bg }}
+        >
+          <img
+            src={coverImage}
+            alt={`${title} cover`}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover object-top block"
+          />
+        </div>
+      );
+    }
     return (
       <div
         className="w-[88px] h-[112px] rounded-[12px] p-2.5 flex flex-col justify-between text-white shrink-0 shadow-sm relative overflow-hidden"
@@ -40,6 +67,30 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
           <p className="text-[8.5px] font-bold tracking-wider text-white/80 uppercase">{standard}</p>
           <p className="text-[9.5px] font-bold leading-tight mt-0.5 line-clamp-2">{title}</p>
         </div>
+      </div>
+    );
+  }
+
+  if (showRealCover) {
+    return (
+      <div className="h-[220px] rounded-[12px] relative overflow-hidden bg-background border border-border/70 flex items-center justify-center p-2">
+        {/* Soft tinted blurred backdrop matching actual cover art */}
+        <img
+          src={coverImage}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-30 pointer-events-none"
+        />
+        <img
+          src={coverImage}
+          alt={`${title} textbook cover`}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="relative z-10 h-full w-auto max-w-full object-contain rounded-[6px] shadow-card"
+        />
+        <span className="absolute top-2.5 right-2.5 z-20 text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface/90 text-text-primary border border-border/70 shadow-sm">
+          {medium}
+        </span>
       </div>
     );
   }

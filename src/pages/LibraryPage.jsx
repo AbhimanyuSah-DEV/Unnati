@@ -271,6 +271,7 @@ export function LibraryPage({
                     medium={book.medium}
                     board={book.board}
                     coverColor={book.coverColor}
+                    coverImage={book.coverImage}
                     compact
                   />
                   <div className="min-w-0 flex-1">
@@ -346,6 +347,7 @@ export function LibraryPage({
                       medium={book.medium}
                       board={book.board}
                       coverColor={book.coverColor}
+                      coverImage={book.coverImage}
                     />
                     <div className="mt-3.5 px-1 space-y-1">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-bold">

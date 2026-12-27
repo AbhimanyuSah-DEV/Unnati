@@ -105,6 +105,7 @@ export function DashboardPage({
               title="General Science"
               standard={user.standard}
               medium="English"
+              coverImage={sciBook?.coverImage}
               compact
             />
             <div className="min-w-0 flex-1">

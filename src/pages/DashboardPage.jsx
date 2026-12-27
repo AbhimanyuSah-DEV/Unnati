@@ -1,0 +1,351 @@
+import React from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Sparkles,
+  FlaskConical,
+  Calculator,
+  BookOpenText,
+  FileText,
+  CheckCircle2,
+  Target,
+  Flame,
+  Clock,
+  ChevronRight,
+  Check,
+  Mic,
+} from 'lucide-react';
+import { BookCover } from '../components/BookCover';
+import { SUBJECT_CARDS, RECENT_ACTIVITY } from '../data/unnatiData';
+
+const SUBJECT_ICONS = {
+  Science: FlaskConical,
+  Mathematics: Calculator,
+  English: BookOpenText,
+};
+
+export function DashboardPage({
+  user,
+  tasks,
+  onToggleTask,
+  onOpenReader,
+  onOpenLibrary,
+  onOpenTutor,
+  onOpenVoice,
+  onOpenPlanner,
+}) {
+  const stats = [
+    { label: 'Pages Studied', value: '142', hint: '+18 this week', icon: FileText, color: '#176B50', bg: '#DDF2E7' },
+    { label: 'Chapters Completed', value: '23', hint: 'Across 3 subjects', icon: CheckCircle2, color: '#1E4E8C', bg: '#E8F1FF' },
+    { label: 'Quiz Accuracy', value: '88%', hint: '+4% vs last week', icon: Target, color: '#5B3A8C', bg: '#F2EAFE' },
+    { label: 'Learning Streak', value: '7 Days', hint: 'Keep it going!', icon: Flame, color: '#9A6300', bg: '#FFEEDC' },
+  ];
+
+  return (
+    <div className="space-y-6 lg:space-y-7 animate-fade-up">
+      {/* Section A — Continue Learning (Most Prominent Card) */}
+      <section className="unnati-card p-5 sm:p-6 lg:p-7 bg-gradient-to-br from-white via-white to-light-green/35 border-primary/15">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
+            <BookCover
+              subject="Science"
+              title="General Science"
+              standard={user.standard}
+              medium="English"
+              compact
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-green text-primary text-[11.5px] font-bold">
+                  Continue Learning
+                </span>
+                <span className="text-[12px] font-semibold text-text-secondary">
+                  Science • Balbharati
+                </span>
+              </div>
+              <h2 className="mt-2 text-[22px] sm:text-[26px] font-extrabold text-text-primary leading-tight">
+                Living World
+              </h2>
+              <p className="text-[13.5px] text-text-secondary mt-0.5">
+                Science and Technology — {user.standard} • Last visited Page 28 of 45
+              </p>
+
+              {/* Progress Bar */}
+              <div className="mt-4 max-w-md">
+                <div className="flex items-center justify-between text-[12px] font-bold mb-1.5">
+                  <span className="text-primary">62% completed</span>
+                  <span className="text-text-secondary tabular-nums">Page 28 / 45</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-border overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-primary animate-progress"
+                    style={{ width: '62%' }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-row md:flex-col gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenReader('sci-8', 28)}
+              className="unnati-btn-primary h-11 px-6 text-[14px] flex-1 md:flex-none whitespace-nowrap"
+            >
+              <span>Continue Reading</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenVoice}
+              className="unnati-btn-secondary h-10 px-4 text-[13px] flex-1 md:flex-none whitespace-nowrap"
+            >
+              <Mic className="w-4 h-4" />
+              <span>Ask by Voice</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Section B — My Subjects */}
+      <section>
+        <div className="flex items-center justify-between mb-3.5">
+          <div>
+            <h2 className="text-[19px] sm:text-[21px] font-bold text-text-primary">My Subjects</h2>
+            <p className="text-[13px] text-text-secondary">
+              {user.board} • {user.standard}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenLibrary('All')}
+            className="text-[13.5px] font-semibold text-primary hover:underline inline-flex items-center gap-1"
+          >
+            View all textbooks <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {SUBJECT_CARDS.map((subj) => {
+            const Icon = SUBJECT_ICONS[subj.id];
+            return (
+              <button
+                key={subj.id}
+                type="button"
+                onClick={() => onOpenLibrary(subj.id)}
+                className="text-left rounded-[16px] p-5 border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-hover group"
+                style={{ backgroundColor: subj.bg, borderColor: subj.border }}
+              >
+                <div className="flex items-start justify-between">
+                  <div
+                    className="w-12 h-12 rounded-[14px] flex items-center justify-center"
+                    style={{ backgroundColor: subj.iconBg, color: subj.iconColor }}
+                  >
+                    <Icon className="w-6 h-6" strokeWidth={2} />
+                  </div>
+                  <span
+                    className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-white/80 tabular-nums"
+                    style={{ color: subj.accentColor }}
+                  >
+                    {subj.progress}%
+                  </span>
+                </div>
+
+                <h3 className="mt-4 text-[18px] font-bold text-text-primary group-hover:text-primary transition-colors">
+                  {subj.name}
+                </h3>
+                <p className="text-[12.5px] text-text-secondary mt-0.5">{subj.desc}</p>
+
+                <div className="mt-4">
+                  <div className="flex items-center justify-between text-[12px] font-semibold text-text-secondary mb-1.5">
+                    <span>
+                      {subj.chaptersCompleted} / {subj.totalChapters} chapters
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 font-bold" style={{ color: subj.accentColor }}>
+                      Open <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/80 overflow-hidden">
+                    <div
+                      className="h-full rounded-full animate-progress"
+                      style={{ width: `${subj.progress}%`, backgroundColor: subj.accentColor }}
+                    />
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section C — Quick Access */}
+      <section className="grid md:grid-cols-2 gap-4">
+        <div className="unnati-card unnati-card-hover p-5 sm:p-6 flex items-center justify-between gap-4 bg-gradient-to-r from-primary to-[#1F8262] text-white border-transparent">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-light-green">
+              AI Tutor
+            </span>
+            <h3 className="mt-1 text-[18px] font-bold">Have a doubt? Ask your AI learning companion.</h3>
+            <p className="text-[13px] text-white/80 mt-1">
+              Answers in {user.language} with textbook citations.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenTutor}
+              className="mt-4 inline-flex items-center gap-2 px-4 h-10 rounded-[10px] bg-white text-primary font-bold text-[13.5px] hover:bg-light-green transition-colors"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Ask AI</span>
+            </button>
+          </div>
+          <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-white/15 items-center justify-center shrink-0">
+            <Sparkles className="w-8 h-8 text-amber-accent" />
+          </div>
+        </div>
+
+        <div className="unnati-card unnati-card-hover p-5 sm:p-6 flex items-center justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+              My Library
+            </span>
+            <h3 className="mt-1 text-[18px] font-bold text-text-primary">
+              Explore your textbooks and continue reading.
+            </h3>
+            <p className="text-[13px] text-text-secondary mt-1">
+              Official Balbharati PDFs for {user.standard}.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenLibrary('All')}
+              className="mt-4 unnati-btn-secondary h-10 px-4 text-[13.5px]"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Open Library</span>
+            </button>
+          </div>
+          <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-light-green items-center justify-center shrink-0">
+            <BookOpen className="w-8 h-8 text-primary" />
+          </div>
+        </div>
+      </section>
+
+      {/* Section D — Learning Activity (4 compact stat cards) */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((st) => {
+          const Icon = st.icon;
+          return (
+            <div key={st.label} className="unnati-card p-4 sm:p-5 flex items-center gap-3.5">
+              <div
+                className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0"
+                style={{ backgroundColor: st.bg, color: st.color }}
+              >
+                <Icon className="w-5 h-5" strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium text-text-secondary truncate">{st.label}</p>
+                <p className="text-[20px] sm:text-[22px] font-extrabold text-text-primary leading-tight tabular-nums">
+                  {st.value}
+                </p>
+                <p className="text-[11px] font-semibold text-primary mt-0.5 truncate">{st.hint}</p>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* Section E & F — Recent Activity + Study Planner Preview */}
+      <section className="grid lg:grid-cols-12 gap-5">
+        {/* Recent Activity */}
+        <div className="lg:col-span-6 unnati-card p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-[18px] font-bold text-text-primary">Recent Activity</h3>
+            <span className="text-[12px] font-semibold text-text-secondary">This week</span>
+          </div>
+          <div className="space-y-4">
+            {RECENT_ACTIVITY.map((act, idx) => (
+              <div key={act.id} className="flex items-start gap-3.5 relative">
+                {idx !== RECENT_ACTIVITY.length - 1 && (
+                  <div className="absolute left-[15px] top-8 bottom-[-16px] w-[1.5px] bg-border" />
+                )}
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 z-10 text-[12px] font-bold"
+                  style={{ backgroundColor: act.bg, color: act.color }}
+                >
+                  {idx + 1}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-[14px] font-semibold text-text-primary truncate">{act.title}</p>
+                    <span className="text-[11.5px] text-text-secondary shrink-0">{act.time}</span>
+                  </div>
+                  <p className="text-[12.5px] text-text-secondary mt-0.5">{act.subtitle}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Study Planner Preview */}
+        <div className="lg:col-span-6 unnati-card p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-[18px] font-bold text-text-primary">Today’s Study Tasks</h3>
+              <button
+                type="button"
+                onClick={onOpenPlanner}
+                className="text-[13px] font-semibold text-primary hover:underline"
+              >
+                View Full Planner
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {tasks.map((task) => (
+                <div
+                  key={task.id}
+                  onClick={() => onToggleTask(task.id)}
+                  className={`flex items-center gap-3 p-3 rounded-[12px] border cursor-pointer transition-all ${
+                    task.done
+                      ? 'bg-background/70 border-border/70 opacity-75'
+                      : 'bg-surface border-border hover:border-primary/40'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-label={task.done ? 'Mark incomplete' : 'Mark complete'}
+                    className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                      task.done
+                        ? 'bg-primary border-primary text-white'
+                        : 'border-border bg-white'
+                    }`}
+                  >
+                    {task.done && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className={`text-[13.5px] font-semibold truncate ${
+                        task.done ? 'line-through text-text-secondary' : 'text-text-primary'
+                      }`}
+                    >
+                      {task.title}
+                    </p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span
+                        className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ backgroundColor: task.bg, color: task.color }}
+                      >
+                        {task.subject}
+                      </span>
+                      <span className="text-[11.5px] text-text-secondary inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {task.deadline}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

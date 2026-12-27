@@ -130,8 +130,68 @@ export async function saveTextbookPage(bookId, pdfPage, printedPage, text) {
   );
 }
 
+export async function getTextbookPage(bookId, pdfPage) {
+  if (!isIndexedDbAvailable()) return null;
+  try {
+    const key = `${bookId}:${pdfPage}`;
+    return (await runTx(IDB_STORES.textbookPages, 'readonly', (store) => store.get(key))) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveTextbookChunksBatch(chunks = []) {
+  if (!isIndexedDbAvailable() || chunks.length === 0) return;
+  await runTx(IDB_STORES.textbookChunks, 'readwrite', (store) => {
+    for (const chunk of chunks) {
+      store.put(chunk);
+    }
+    return true;
+  });
+}
+
+export async function getChunksByBook(bookId) {
+  if (!isIndexedDbAvailable()) return [];
+  try {
+    const db = await openUnnatiDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORES.textbookChunks, 'readonly');
+      const idx = tx.objectStore(IDB_STORES.textbookChunks).index('byBook');
+      const req = idx.getAll(bookId);
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function recordReadingEvent(event) {
+  if (!isIndexedDbAvailable()) return;
+  try {
+    await runTx(IDB_STORES.readingEvents, 'readwrite', (store) =>
+      store.add({
+        ...event,
+        timestamp: event.timestamp || Date.now(),
+      })
+    );
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export async function listReadingEvents() {
+  if (!isIndexedDbAvailable()) return [];
+  try {
+    const res = await runTx(IDB_STORES.readingEvents, 'readonly', (store) => store.getAll());
+    return Array.isArray(res) ? res : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function getStorageDiagnostics() {
-  if (!isIndexedDbAvailable()) return { available: false, importedCount: 0, approxBytes: 0 };
+  if (!isIndexedDbAvailable()) return { available: false, importedCount: 0, chunkCount: 0, approxBytes: 0 };
   try {
     const imported = await listImportedPdfs();
     const approxBytes = imported.reduce((sum, item) => sum + (item?.blob?.size || 0), 0);

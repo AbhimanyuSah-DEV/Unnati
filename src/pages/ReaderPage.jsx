@@ -40,6 +40,9 @@ import {
 } from '../data/catalogue';
 import { PdfViewer } from '../components/PdfViewer';
 import { loadBookmarks, saveBookmarks } from '../services/storageService';
+import { recordReadingEvent } from '../services/indexedDbService';
+import { toLocalDateKey } from '../services/metricsService';
+import { extractSinglePageText, searchTextbookRag } from '../services/textbookIndexService';
 import { getPageExplanation, generateDoubtAnswer } from '../services/aiService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import { speakText, stopSpeaking } from '../services/voiceService';
@@ -65,6 +68,8 @@ export function ReaderPage({
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [expandedChapter, setExpandedChapter] = useState(book.activeChapterId || 'ch-4');
   const [aiMode, setAiMode] = useState('simple');
+  const [ragMode, setRagMode] = useState('page'); // 'page' (Mode A) | 'rag' (Mode B: whole textbook)
+  const [indexStatus, setIndexStatus] = useState('');
   const [selectedQuote, setSelectedQuote] = useState('');
   const [doubtInput, setDoubtInput] = useState('');
   const [customAnswer, setCustomAnswer] = useState(null);
@@ -111,6 +116,37 @@ export function ReaderPage({
   useEffect(() => {
     return () => stopSpeaking();
   }, []);
+
+  // Idle-aware active reading telemetry (Phase 11): records only while tab is visible & user interacted within 60s
+  useEffect(() => {
+    let lastInteraction = Date.now();
+    const markActive = () => {
+      lastInteraction = Date.now();
+    };
+    const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+
+    const timer = setInterval(() => {
+      const visible = document.visibilityState === 'visible';
+      const recentlyActive = Date.now() - lastInteraction < 60_000;
+      if (visible && recentlyActive) {
+        recordReadingEvent({
+          bookId: book.id,
+          pdfPage: page,
+          printedPage: pdfToPrintedPage(book, page),
+          chapterId: getChapterForPdfPage(book, page)?.id || null,
+          activeSeconds: 10,
+          dateKey: toLocalDateKey(),
+          timestamp: Date.now(),
+        });
+      }
+    }, 10_000);
+
+    return () => {
+      clearInterval(timer);
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+    };
+  }, [book, page]);
 
   const jumpToPage = (target) => {
     const clamped = Math.max(1, Math.min(totalPages || 45, Number(target) || 1));
@@ -187,6 +223,38 @@ export function ReaderPage({
     setAiOpen(true);
     setMobileAiOpen(window.innerWidth < 1024);
 
+    // Retrieve real textbook context (Mode A: current page | Mode B: whole-book RAG)
+    let retrievedPassages = [];
+    if (book.pdfUrl) {
+      setAiLoading(true);
+      if (ragMode === 'rag' && (prompt || quote)) {
+        const query = prompt || quote;
+        const result = await searchTextbookRag(book, query, {
+          topK: 4,
+          preferPdfPage: page,
+          onProgress: ({ done, total, ready }) => {
+            setIndexStatus(ready ? `Indexed ${total}p` : `Indexing ${done}/${total}...`);
+          },
+        });
+        retrievedPassages = result.passages || [];
+      } else {
+        const pageText = await extractSinglePageText(book, page);
+        if (pageText || quote) {
+          retrievedPassages = [
+            {
+              bookId: book.id,
+              chapterId: currentChapter?.id || null,
+              chapterTitle: currentChapter?.title || book.title,
+              printedPage,
+              pdfPage: page,
+              text: quote ? `${quote}\n\n${pageText.slice(0, 700)}` : pageText.slice(0, 1200),
+              excerpt: (quote || pageText).slice(0, 200),
+            },
+          ];
+        }
+      }
+    }
+
     if (geminiLive) {
       setAiLoading(true);
       const live = await callGeminiTutor({
@@ -194,8 +262,12 @@ export function ReaderPage({
         language: user.language,
         subject: book.subject,
         standard: user.standard,
-        page: printedPage ?? page,
+        chapterTitle: currentChapter?.title || '',
+        printedPage,
+        pdfPage: page,
         selectedQuote: quote,
+        retrievedPassages,
+        ragMode,
         mode,
       });
       setAiLoading(false);
@@ -205,10 +277,35 @@ export function ReaderPage({
           body: live.text,
           bullets: live.bullets,
           citation: live.citation,
+          sources: live.sources || [],
+          isGrounded: live.isGrounded,
           live: true,
         });
         return;
       }
+    }
+
+    setAiLoading(false);
+
+    if (retrievedPassages.length > 0 && ragMode === 'rag') {
+      const top = retrievedPassages[0];
+      setCustomAnswer({
+        title: `Found in ${top.chapterTitle}`,
+        body: top.excerpt,
+        bullets: retrievedPassages.slice(1, 4).map((p) =>
+          `${p.chapterTitle} (${p.printedPage ? `p${p.printedPage}` : `PDF p${p.pdfPage}`}): ${p.excerpt.slice(0, 90)}`
+        ),
+        citation: `Verified offline match • ${retrievedPassages.length} passage(s)`,
+        sources: retrievedPassages.map((s) => ({
+          chapterTitle: s.chapterTitle,
+          printedPage: s.printedPage,
+          pdfPage: s.pdfPage,
+          excerpt: s.excerpt,
+        })),
+        isGrounded: true,
+        live: false,
+      });
+      return;
     }
 
     if (prompt || quote) {
@@ -222,7 +319,15 @@ export function ReaderPage({
         title: ans.heading,
         body: ans.text,
         bullets: ans.bullets,
-        citation: ans.citation,
+        citation: retrievedPassages.length > 0
+          ? `Offline explanation • ${currentChapter?.title || book.subject} (${pageBadge})`
+          : 'Offline guidance (no exact excerpt retrieved)',
+        sources: retrievedPassages.slice(0, 1).map((s) => ({
+          chapterTitle: s.chapterTitle,
+          printedPage: s.printedPage,
+          pdfPage: s.pdfPage,
+        })),
+        isGrounded: retrievedPassages.length > 0,
         live: false,
       });
     } else {
@@ -313,6 +418,35 @@ export function ReaderPage({
           )}
         </div>
 
+        {/* Mode A (This Page) vs Mode B (Whole-Book RAG) Toggle */}
+        {book.pdfUrl && (
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="inline-flex p-0.5 rounded-[10px] bg-background border border-border flex-1">
+              <button
+                type="button"
+                onClick={() => setRagMode('page')}
+                className={`flex-1 h-7 rounded-[8px] text-[11px] font-bold transition-colors ${
+                  ragMode === 'page' ? 'bg-primary text-white' : 'text-text-secondary hover:text-primary'
+                }`}
+              >
+                This Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setRagMode('rag')}
+                className={`flex-1 h-7 rounded-[8px] text-[11px] font-bold transition-colors ${
+                  ragMode === 'rag' ? 'bg-primary text-white' : 'text-text-secondary hover:text-primary'
+                }`}
+              >
+                Whole Book RAG
+              </button>
+            </div>
+            {indexStatus && (
+              <span className="text-[10px] font-bold text-primary shrink-0">{indexStatus}</span>
+            )}
+          </div>
+        )}
+
         {/* Selected Quote Chip */}
         {selectedQuote && (
           <div className="p-2.5 rounded-[10px] bg-amber-soft/75 border border-amber-accent/50 flex items-start gap-2">
@@ -393,8 +527,23 @@ export function ReaderPage({
               </ul>
               <p className="text-[11px] font-semibold text-text-secondary pt-2 border-t border-border">
                 {activeResponse.citation ||
-                  `Source: ${book.subject} Balbharati${currentChapter ? ` • ${currentChapter.title}` : ''}, ${pageBadge}.`}
+                  `General guidance • ${currentChapter ? currentChapter.title : book.subject}`}
               </p>
+              {Array.isArray(activeResponse.sources) && activeResponse.sources.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {activeResponse.sources.map((src, idx) => (
+                    <button
+                      key={`${src.pdfPage}-${idx}`}
+                      type="button"
+                      onClick={() => jumpToPage(src.pdfPage)}
+                      className="px-2 py-0.5 rounded-full bg-light-green text-primary hover:bg-primary hover:text-white text-[10.5px] font-bold transition-colors tabular-nums"
+                      title={src.excerpt || src.chapterTitle}
+                    >
+                      {src.printedPage ? `Jump to p${src.printedPage}` : `PDF p${src.pdfPage}`}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <button
                   type="button"

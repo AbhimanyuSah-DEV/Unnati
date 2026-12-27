@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { INITIAL_CHAT_MESSAGES, TEXTBOOKS, LANGUAGES } from '../data/unnatiData';
 import { generateDoubtAnswer } from '../services/aiService';
+import { searchTextbookRag } from '../services/textbookIndexService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
 import { speakText, stopSpeaking } from '../services/voiceService';
@@ -107,6 +108,18 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
       messages: [...c.messages, studentMsg],
     }));
 
+    // Retrieve real textbook passages via RAG when PDF exists (never hardcode page: 28!)
+    let retrievedPassages = [];
+    if (activeBook.pdfUrl) {
+      setThinking(true);
+      try {
+        const rag = await searchTextbookRag(activeBook, text, { topK: 4 });
+        retrievedPassages = rag.passages || [];
+      } catch {
+        retrievedPassages = [];
+      }
+    }
+
     let reply = null;
     if (geminiLive) {
       setThinking(true);
@@ -115,20 +128,30 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
         language: user.language,
         subject: activeBook.subject,
         standard: user.standard,
-        page: 28,
+        chapterTitle: retrievedPassages[0]?.chapterTitle || '',
+        printedPage: retrievedPassages[0]?.printedPage ?? null,
+        pdfPage: retrievedPassages[0]?.pdfPage ?? null,
+        retrievedPassages,
+        ragMode: 'rag',
         mode: 'doubt',
         history: activeConv.messages,
       });
-      setThinking(false);
     }
+    setThinking(false);
 
     if (!reply) {
       reply = generateDoubtAnswer({
         question: text,
         language: user.language,
         subject: activeBook.subject,
-        page: 28,
+        page: retrievedPassages[0]?.printedPage ?? null,
       });
+      if (retrievedPassages.length > 0) {
+        const top = retrievedPassages[0];
+        reply.citation = `Verified offline match: ${top.chapterTitle} (${top.printedPage ? `p${top.printedPage}` : `PDF p${top.pdfPage}`})`;
+      } else {
+        reply.citation = 'Offline guidance (no matching textbook passage retrieved)';
+      }
     }
 
     const aiMsg = { id: `a-${Date.now() + 1}`, role: 'ai', ...reply };

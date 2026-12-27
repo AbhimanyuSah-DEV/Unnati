@@ -24,7 +24,7 @@ export function StudyTimer({ onSessionComplete }) {
         if (s <= 1) {
           setRunning(false);
           if (mode === 'focus') {
-            recordFocusSession(25);
+            recordFocusSession(25, subject);
             onSessionComplete?.(subject, 25);
             setDoneBanner(true);
             setTimeout(() => setDoneBanner(false), 4000);

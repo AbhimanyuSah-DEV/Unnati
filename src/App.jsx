@@ -11,7 +11,7 @@ import { ProgressPage } from './pages/ProgressPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { FlashcardsPage } from './pages/FlashcardsPage';
-import { DEFAULT_USER, INITIAL_TASKS, RECENT_ACTIVITY } from './data/unnatiData';
+import { DEFAULT_USER, INITIAL_TASKS } from './data/unnatiData';
 import { OFFICIAL_CATALOGUE } from './data/catalogue';
 import {
   STORAGE_KEYS,
@@ -23,6 +23,7 @@ import {
   recordQuizResult,
   loadActivity,
   logActivity,
+  loadFocusStats,
 } from './services/storageService';
 import {
   listImportedPdfs,
@@ -30,7 +31,9 @@ import {
   deleteImportedPdf,
   saveChapterMetadata,
   getStorageDiagnostics,
+  listReadingEvents,
 } from './services/indexedDbService';
+import { computeLearningMetrics } from './services/metricsService';
 import { stopSpeaking } from './services/voiceService';
 
 const VALID_ROUTES = [
@@ -88,9 +91,27 @@ export default function App() {
   const [quizStats, setQuizStats] = useState(() => loadQuizStats());
   const [customBooks, setCustomBooks] = useState([]);
   const [storageInfo, setStorageInfo] = useState({ available: false, importedCount: 0, approxBytes: 0 });
-  const [activity, setActivity] = useState(() => loadActivity(RECENT_ACTIVITY));
+  const [activity, setActivity] = useState(() => loadActivity([]));
+  const [readingEvents, setReadingEvents] = useState([]);
+  const [focusStats, setFocusStats] = useState(() => loadFocusStats());
 
   const allBooks = [...customBooks, ...OFFICIAL_CATALOGUE];
+  const flashcardsData = loadJSON(STORAGE_KEYS.flashcards, []);
+  const metrics = computeLearningMetrics({
+    readingEvents,
+    quizStats,
+    focusSessions: focusStats,
+    flashcards: flashcardsData,
+    catalogue: allBooks,
+  });
+
+  // Refresh reading events periodically when navigating to dashboard/progress
+  useEffect(() => {
+    if (route === 'dashboard' || route === 'progress') {
+      listReadingEvents().then(setReadingEvents).catch(() => {});
+      setFocusStats(loadFocusStats());
+    }
+  }, [route]);
 
   // Hydrate persistent imported PDFs from IndexedDB and cache verified chapter metadata
   useEffect(() => {
@@ -126,7 +147,7 @@ export default function App() {
   }, []);
 
   const handleLogActivity = (title, subtitle, subject = 'Science') => {
-    const updated = logActivity(title, subtitle, subject, RECENT_ACTIVITY);
+    const updated = logActivity(title, subtitle, subject, []);
     setActivity(updated);
   };
 
@@ -207,6 +228,7 @@ export default function App() {
   };
 
   const handleFocusComplete = (subject, minutes) => {
+    setFocusStats(loadFocusStats());
     handleLogActivity(`Focused on ${subject} for ${minutes} min`, 'Completed Pomodoro session', 'Focus');
   };
 
@@ -352,6 +374,7 @@ export default function App() {
           user={user}
           tasks={tasks}
           activity={activity}
+          metrics={metrics}
           readingProgress={readingProgress}
           quizStats={quizStats}
           onToggleTask={handleToggleTask}
@@ -397,6 +420,7 @@ export default function App() {
       {route === 'progress' && (
         <ProgressPage
           quizStats={quizStats}
+          metrics={metrics}
           readingProgress={readingProgress}
           onQuizComplete={handleQuizComplete}
         />

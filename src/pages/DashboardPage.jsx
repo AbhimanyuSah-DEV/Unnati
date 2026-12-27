@@ -16,7 +16,7 @@ import {
   Mic,
 } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
-import { SUBJECT_CARDS, RECENT_ACTIVITY } from '../data/unnatiData';
+import { SUBJECT_CARDS } from '../data/unnatiData';
 import { OFFICIAL_CATALOGUE, getChapterForPdfPage, formatPageBadge } from '../data/catalogue';
 
 const SUBJECT_ICONS = {
@@ -28,7 +28,8 @@ const SUBJECT_ICONS = {
 export function DashboardPage({
   user,
   tasks,
-  activity,
+  activity = [],
+  metrics,
   readingProgress = {},
   quizStats,
   onToggleTask,
@@ -39,25 +40,55 @@ export function DashboardPage({
   onOpenPlanner,
   onOpenQuiz,
 }) {
-  const activityFeed = activity && activity.length > 0 ? activity : RECENT_ACTIVITY;
+  const activityFeed = Array.isArray(activity) ? activity : [];
   const sciBook = OFFICIAL_CATALOGUE.find((b) => b.id === 'sci-8');
   const sciProgress = readingProgress['sci-8'];
   const continuePage = sciProgress?.page ?? sciBook?.lastVisitedPage ?? 11;
-  const continueTotal = sciBook?.pdfPageCount ?? sciProgress?.totalPages ?? 148;
-  const continuePct = Math.max(1, Math.min(100, Math.round((continuePage / continueTotal) * 100)));
+  const continueTotal = sciBook?.pdfPageCount ?? 148;
+  const continuePct = metrics?.bookStats?.['sci-8']?.readingPct ?? 0;
   const activeChapter = getChapterForPdfPage(sciBook, continuePage);
   const continueChapterTitle = activeChapter?.title || 'Front Matter & Contents';
   const continueBadge = formatPageBadge(sciBook, continuePage);
-  const accuracyPct =
-    quizStats && quizStats.totalAnswered > 0
-      ? Math.round((quizStats.totalCorrect / quizStats.totalAnswered) * 100)
-      : 88;
+
+  const pagesStudied = metrics?.pagesStudied ?? 0;
+  const chaptersCompleted = metrics?.chaptersCompleted ?? 0;
+  const accuracyPct = metrics?.quizAccuracy ?? null;
+  const quizzesDone = metrics?.quizzesCompleted ?? quizStats?.quizzesCompleted ?? 0;
+  const streakDays = metrics?.streak ?? 0;
 
   const stats = [
-    { label: 'Pages Studied', value: String(114 + continuePage), hint: '+18 this week', icon: FileText, color: '#176B50', bg: '#DDF2E7' },
-    { label: 'Chapters Completed', value: '23', hint: 'Across 3 subjects', icon: CheckCircle2, color: '#1E4E8C', bg: '#E8F1FF' },
-    { label: 'Quiz Accuracy', value: `${accuracyPct}%`, hint: `${quizStats?.quizzesCompleted ?? 3} quizzes taken`, icon: Target, color: '#5B3A8C', bg: '#F2EAFE' },
-    { label: 'Learning Streak', value: '7 Days', hint: 'Keep it going!', icon: Flame, color: '#9A6300', bg: '#FFEEDC' },
+    {
+      label: 'Pages Studied',
+      value: String(pagesStudied),
+      hint: pagesStudied > 0 ? 'Unique pages read' : 'Open a textbook to start',
+      icon: FileText,
+      color: '#176B50',
+      bg: '#DDF2E7',
+    },
+    {
+      label: 'Chapters Completed',
+      value: String(chaptersCompleted),
+      hint: chaptersCompleted > 0 ? '≥80% pages read' : 'Read to complete chapters',
+      icon: CheckCircle2,
+      color: '#1E4E8C',
+      bg: '#E8F1FF',
+    },
+    {
+      label: 'Quiz Accuracy',
+      value: accuracyPct !== null ? `${accuracyPct}%` : '—',
+      hint: quizzesDone > 0 ? `${quizzesDone} quiz${quizzesDone > 1 ? 'zes' : ''} taken` : 'Take your first quiz',
+      icon: Target,
+      color: '#5B3A8C',
+      bg: '#F2EAFE',
+    },
+    {
+      label: 'Learning Streak',
+      value: `${streakDays} ${streakDays === 1 ? 'Day' : 'Days'}`,
+      hint: streakDays > 0 ? 'Active daily habit' : 'Study today to start',
+      icon: Flame,
+      color: '#9A6300',
+      bg: '#FFEEDC',
+    },
   ];
 
   return (
@@ -92,7 +123,7 @@ export function DashboardPage({
               {/* Progress Bar */}
               <div className="mt-4 max-w-md">
                 <div className="flex items-center justify-between text-[12px] font-bold mb-1.5">
-                  <span className="text-primary">{continuePct}% through PDF</span>
+                  <span className="text-primary">{continuePct}% pages studied</span>
                   <span className="text-text-secondary tabular-nums">PDF {continuePage} / {continueTotal}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-border overflow-hidden">
@@ -147,6 +178,10 @@ export function DashboardPage({
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {SUBJECT_CARDS.map((subj) => {
             const Icon = SUBJECT_ICONS[subj.id];
+            const m = metrics?.subjectMastery?.find((x) => x.subject === subj.id);
+            const realPct = m?.readingPct ?? 0;
+            const realDone = m?.completedChapters ?? 0;
+            const realTotal = m?.totalChapters || subj.totalChapters;
             return (
               <button
                 key={subj.id}
@@ -166,7 +201,7 @@ export function DashboardPage({
                     className="text-[12px] font-extrabold px-2.5 py-1 rounded-full bg-white/80 tabular-nums"
                     style={{ color: subj.accentColor }}
                   >
-                    {subj.progress}%
+                    {realPct}%
                   </span>
                 </div>
 
@@ -178,7 +213,7 @@ export function DashboardPage({
                 <div className="mt-4">
                   <div className="flex items-center justify-between text-[12px] font-semibold text-text-secondary mb-1.5">
                     <span>
-                      {subj.chaptersCompleted} / {subj.totalChapters} chapters
+                      {realDone} / {realTotal} chapters
                     </span>
                     <span className="inline-flex items-center gap-0.5 font-bold" style={{ color: subj.accentColor }}>
                       Open <ChevronRight className="w-3.5 h-3.5" />
@@ -187,7 +222,7 @@ export function DashboardPage({
                   <div className="h-2 rounded-full bg-white/80 overflow-hidden">
                     <div
                       className="h-full rounded-full animate-progress"
-                      style={{ width: `${subj.progress}%`, backgroundColor: subj.accentColor }}
+                      style={{ width: `${realPct}%`, backgroundColor: subj.accentColor }}
                     />
                   </div>
                 </div>
@@ -286,30 +321,39 @@ export function DashboardPage({
         <div className="lg:col-span-6 unnati-card p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[18px] font-bold text-text-primary">Recent Activity</h3>
-            <span className="text-[12px] font-semibold text-text-secondary">This week</span>
+            <span className="text-[12px] font-semibold text-text-secondary">Recorded live</span>
           </div>
-          <div className="space-y-4">
-            {activityFeed.slice(0, 5).map((act, idx) => (
-              <div key={act.id} className="flex items-start gap-3.5 relative">
-                {idx !== Math.min(activityFeed.length, 5) - 1 && (
-                  <div className="absolute left-[15px] top-8 bottom-[-16px] w-[1.5px] bg-border" />
-                )}
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 z-10 text-[12px] font-bold"
-                  style={{ backgroundColor: act.bg, color: act.color }}
-                >
-                  {idx + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-[14px] font-semibold text-text-primary truncate">{act.title}</p>
-                    <span className="text-[11.5px] text-text-secondary shrink-0">{act.time}</span>
+          {activityFeed.length === 0 ? (
+            <div className="py-10 text-center space-y-2 rounded-[12px] bg-background border border-dashed border-border">
+              <p className="text-[14px] font-bold text-text-primary">No study activity yet</p>
+              <p className="text-[12.5px] text-text-secondary max-w-xs mx-auto">
+                Open a textbook, complete a quiz, create a flashcard, or finish a focus timer to see real progress here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {activityFeed.slice(0, 5).map((act, idx) => (
+                <div key={act.id} className="flex items-start gap-3.5 relative">
+                  {idx !== Math.min(activityFeed.length, 5) - 1 && (
+                    <div className="absolute left-[15px] top-8 bottom-[-16px] w-[1.5px] bg-border" />
+                  )}
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 z-10 text-[12px] font-bold"
+                    style={{ backgroundColor: act.bg, color: act.color }}
+                  >
+                    {idx + 1}
                   </div>
-                  <p className="text-[12.5px] text-text-secondary mt-0.5">{act.subtitle}</p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="text-[14px] font-semibold text-text-primary truncate">{act.title}</p>
+                      <span className="text-[11.5px] text-text-secondary shrink-0">{act.time}</span>
+                    </div>
+                    <p className="text-[12.5px] text-text-secondary mt-0.5">{act.subtitle}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Study Planner Preview */}

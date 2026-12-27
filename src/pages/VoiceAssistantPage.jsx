@@ -9,8 +9,9 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { LANGUAGES, VOICE_SAMPLES } from '../data/unnatiData';
+import { LANGUAGES, VOICE_SAMPLES, TEXTBOOKS } from '../data/unnatiData';
 import { generateDoubtAnswer } from '../services/aiService';
+import { searchTextbookRag } from '../services/textbookIndexService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
 import {
   isRecognitionSupported,
@@ -93,6 +94,17 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
     setStudentLine(spokenText);
     setVoiceState('THINKING');
 
+    const sciBook = TEXTBOOKS.find((b) => b.id === 'sci-8');
+    let retrievedPassages = [];
+    if (sciBook?.pdfUrl) {
+      try {
+        const rag = await searchTextbookRag(sciBook, spokenText, { topK: 3 });
+        retrievedPassages = rag.passages || [];
+      } catch {
+        retrievedPassages = [];
+      }
+    }
+
     let reply = null;
     if (isGeminiConfigured()) {
       reply = await callGeminiTutor({
@@ -100,17 +112,21 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
         language: user.language,
         subject: 'Science',
         standard: user.standard,
-        page: 28,
+        chapterTitle: retrievedPassages[0]?.chapterTitle || '',
+        printedPage: retrievedPassages[0]?.printedPage ?? null,
+        pdfPage: retrievedPassages[0]?.pdfPage ?? null,
+        retrievedPassages,
+        ragMode: 'rag',
         mode: 'simple',
       });
     }
     if (!reply) {
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, 400));
       reply = generateDoubtAnswer({
         question: spokenText,
         language: user.language,
         subject: 'Science',
-        page: 28,
+        page: retrievedPassages[0]?.printedPage ?? null,
       });
     }
     const combined = `${reply.heading} ${reply.text} ${reply.bullets?.[0] || ''}`;

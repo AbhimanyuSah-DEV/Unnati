@@ -12,10 +12,18 @@ import {
   Printer,
   Download,
 } from 'lucide-react';
-import { SUBJECT_CARDS, WEEKLY_STUDY_DATA } from '../data/unnatiData';
+import { SUBJECT_CARDS } from '../data/unnatiData';
 import { QUIZ_BANK } from '../services/aiService';
 
-export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }) {
+function formatMinutes(totalMin) {
+  const m = Math.max(0, Math.round(totalMin || 0));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem > 0 ? `${h}h ${rem}m` : `${h}h`;
+}
+
+export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizComplete }) {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'quiz'
   const [quizSubject, setQuizSubject] = useState('Science');
   const [qIndex, setQIndex] = useState(0);
@@ -25,12 +33,12 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
 
   const questions = QUIZ_BANK[quizSubject] || QUIZ_BANK.Science;
   const currentQ = questions[qIndex];
-  const maxMin = Math.max(...WEEKLY_STUDY_DATA.map((d) => d.minutes));
-
-  const accuracyPct =
-    quizStats && quizStats.totalAnswered > 0
-      ? Math.round((quizStats.totalCorrect / quizStats.totalAnswered) * 100)
-      : 88;
+  const weeklyData = metrics?.weeklyMinutes || [];
+  const maxMin = Math.max(10, ...weeklyData.map((d) => d.minutes));
+  const totalStudyMinutes = metrics?.totalStudyMinutes ?? 0;
+  const accuracyPct = metrics?.quizAccuracy ?? null;
+  const streak = metrics?.streak ?? 0;
+  const badges = metrics?.earnedBadges || [];
 
   const startQuiz = (subject) => {
     setQuizSubject(subject);
@@ -106,9 +114,10 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
                   platform: 'UNNATI',
                   exportedAt: new Date().toISOString(),
                   accuracyPercent: accuracyPct,
+                  metrics,
                   quizStats,
                   readingProgress,
-                  weeklyStudyMinutes: WEEKLY_STUDY_DATA,
+                  weeklyStudyMinutes: weeklyData,
                 };
                 const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -137,13 +146,44 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
 
       {activeTab === 'overview' ? (
         <>
-          {/* Top Highlights */}
+          {/* Top Highlights (100% event-driven, zero fake seeds) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Total Study Time', value: '5h 40m', sub: 'This week', icon: BookCheck, bg: '#DDF2E7', color: '#176B50' },
-              { label: 'Avg Quiz Accuracy', value: `${accuracyPct}%`, sub: `${quizStats?.quizzesCompleted ?? 3} quizzes completed`, icon: Target, bg: '#E8F1FF', color: '#1E4E8C' },
-              { label: 'Active Streak', value: '7 Days', sub: 'Best: 12 days', icon: Flame, bg: '#FFEEDC', color: '#9A6300' },
-              { label: 'Badges Earned', value: String(5 + Math.floor((quizStats?.quizzesCompleted ?? 3) / 2)), sub: 'Curious Mind', icon: Award, bg: '#F2EAFE', color: '#5B3A8C' },
+              {
+                label: 'Total Study Time',
+                value: formatMinutes(totalStudyMinutes),
+                sub: totalStudyMinutes > 0 ? 'Active reading & focus' : 'Start reading or timer',
+                icon: BookCheck,
+                bg: '#DDF2E7',
+                color: '#176B50',
+              },
+              {
+                label: 'Avg Quiz Accuracy',
+                value: accuracyPct !== null ? `${accuracyPct}%` : '—',
+                sub:
+                  (quizStats?.quizzesCompleted ?? 0) > 0
+                    ? `${quizStats.quizzesCompleted} quiz${quizStats.quizzesCompleted > 1 ? 'zes' : ''} completed`
+                    : 'No quizzes taken yet',
+                icon: Target,
+                bg: '#E8F1FF',
+                color: '#1E4E8C',
+              },
+              {
+                label: 'Active Streak',
+                value: `${streak} ${streak === 1 ? 'Day' : 'Days'}`,
+                sub: streak > 0 ? 'Consecutive study days' : 'Qualify with 1 min today',
+                icon: Flame,
+                bg: '#FFEEDC',
+                color: '#9A6300',
+              },
+              {
+                label: 'Badges Earned',
+                value: String(badges.length),
+                sub: badges[0] || 'Keep learning to unlock',
+                icon: Award,
+                bg: '#F2EAFE',
+                color: '#5B3A8C',
+              },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -172,16 +212,18 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
                 Consistent daily reading builds stronger retention.
               </p>
               <div className="mt-8 h-52 flex items-end justify-between gap-3">
-                {WEEKLY_STUDY_DATA.map((d) => {
-                  const pct = Math.round((d.minutes / maxMin) * 100);
+                {weeklyData.map((d) => {
+                  const pct = d.minutes > 0 ? Math.max(8, Math.round((d.minutes / maxMin) * 100)) : 2;
                   return (
-                    <div key={d.day} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                    <div key={d.dateKey || d.day} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
                       <span className="text-[11.5px] font-bold text-text-secondary tabular-nums">
                         {d.minutes}m
                       </span>
                       <div className="w-full max-w-[44px] h-full flex items-end">
                         <div
-                          className="w-full rounded-t-[10px] bg-primary hover:bg-primary-hover transition-all"
+                          className={`w-full rounded-t-[10px] transition-all ${
+                            d.minutes > 0 ? 'bg-primary hover:bg-primary-hover' : 'bg-border/70'
+                          }`}
                           style={{ height: `${pct}%` }}
                         />
                       </div>
@@ -200,7 +242,10 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
                 </p>
                 <div className="mt-6 space-y-5">
                   {SUBJECT_CARDS.map((s) => {
-                    const livePct = readingProgress[s.bookId]?.progress ?? s.progress;
+                    const sm = metrics?.subjectMastery?.find((x) => x.subject === s.id);
+                    const livePct = sm?.masteryPct ?? 0;
+                    const doneCh = sm?.completedChapters ?? 0;
+                    const totalCh = sm?.totalChapters || s.totalChapters;
                     return (
                       <div key={s.id}>
                         <div className="flex items-center justify-between text-[13.5px] font-bold mb-1.5">
@@ -225,7 +270,7 @@ export function ProgressPage({ quizStats, readingProgress = {}, onQuizComplete }
                           />
                         </div>
                         <p className="text-[12px] text-text-secondary mt-1">
-                          {s.chaptersCompleted} of {s.totalChapters} chapters completed
+                          {doneCh} of {totalCh} chapters read • {sm?.quizPct !== null && sm?.quizPct !== undefined ? `Quiz ${sm.quizPct}%` : 'No quiz yet'}
                         </p>
                       </div>
                     );

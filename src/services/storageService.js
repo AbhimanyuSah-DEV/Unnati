@@ -75,14 +75,10 @@ export function saveBookProgress(bookId, page, totalPages = 45) {
 
 export function loadQuizStats() {
   return loadJSON(STORAGE_KEYS.quizStats, {
-    totalAnswered: 25,
-    totalCorrect: 22,
-    quizzesCompleted: 3,
-    history: [
-      { id: 'q-init-1', subject: 'Science', score: 9, total: 10, date: 'Yesterday' },
-      { id: 'q-init-2', subject: 'English', score: 8, total: 10, date: '2 days ago' },
-      { id: 'q-init-3', subject: 'Mathematics', score: 5, total: 5, date: '3 days ago' },
-    ],
+    totalAnswered: 0,
+    totalCorrect: 0,
+    quizzesCompleted: 0,
+    history: [],
   });
 }
 
@@ -93,8 +89,15 @@ export function recordQuizResult(subject, score, total) {
     totalCorrect: current.totalCorrect + score,
     quizzesCompleted: current.quizzesCompleted + 1,
     history: [
-      { id: `q-${Date.now()}`, subject, score, total, date: 'Just now' },
-      ...current.history.slice(0, 9),
+      {
+        id: `q-${Date.now()}`,
+        subject,
+        score,
+        total,
+        timestamp: Date.now(),
+        date: 'Just now',
+      },
+      ...current.history.slice(0, 19),
     ],
   };
   saveJSON(STORAGE_KEYS.quizStats, updated);
@@ -131,16 +134,23 @@ export function logActivity(title, subtitle, subject = 'Science', fallback = [])
 
 export function loadFocusStats() {
   return loadJSON(STORAGE_KEYS.focusMinutes, {
-    totalMinutes: 340,
-    sessionsCompleted: 6,
+    totalMinutes: 0,
+    sessionsCompleted: 0,
+    sessions: [],
   });
 }
 
-export function recordFocusSession(minutes) {
+export function recordFocusSession(minutes, subject = 'Science') {
   const cur = loadFocusStats();
+  const now = new Date();
+  const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const updated = {
-    totalMinutes: cur.totalMinutes + minutes,
-    sessionsCompleted: cur.sessionsCompleted + 1,
+    totalMinutes: (cur.totalMinutes || 0) + minutes,
+    sessionsCompleted: (cur.sessionsCompleted || 0) + 1,
+    sessions: [
+      { id: `fs-${Date.now()}`, subject, minutes, timestamp: Date.now(), dateKey },
+      ...(cur.sessions || []).slice(0, 49),
+    ],
   };
   saveJSON(STORAGE_KEYS.focusMinutes, updated);
   return updated;

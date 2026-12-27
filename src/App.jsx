@@ -58,6 +58,28 @@ import {
 import { computeLearningMetrics } from './services/metricsService';
 import { stopSpeaking } from './services/voiceService';
 
+import { DEFAULT_EDUCATOR } from './data/mock/educators';
+import {
+  loadEducatorAssignments,
+  saveEducatorAssignments,
+  getEducatorClasses,
+  getEnrichedStudents,
+  computeEducatorOverview,
+} from './services/educatorStore';
+
+const EducatorLayout = lazy(() =>
+  import('./components/educator/EducatorLayout').then((m) => ({ default: m.EducatorLayout }))
+);
+const EducatorOverviewPage = lazy(() =>
+  import('./pages/educator/EducatorOverviewPage').then((m) => ({ default: m.EducatorOverviewPage }))
+);
+const EducatorMyClassPage = lazy(() =>
+  import('./pages/educator/EducatorMyClassPage').then((m) => ({ default: m.EducatorMyClassPage }))
+);
+const EducatorAssignmentsPage = lazy(() =>
+  import('./pages/educator/EducatorAssignmentsPage').then((m) => ({ default: m.EducatorAssignmentsPage }))
+);
+
 const VALID_ROUTES = [
   'landing',
   'login',
@@ -71,6 +93,7 @@ const VALID_ROUTES = [
   'progress',
   'planner',
   'profile',
+  'educator',
 ];
 
 function parseHashRoute() {
@@ -86,6 +109,18 @@ function parseHashRoute() {
   if (route === 'library' && parts[1]) {
     return { route: 'library', bookId: 'sci-8', page: 28, subject: decodeURIComponent(parts[1]) };
   }
+  if (route === 'educator') {
+    const sub = parts[1] || 'overview'; // overview | classes | assignments
+    const detailId = parts[2] || null;
+    return {
+      route: 'educator',
+      educatorSub: ['overview', 'classes', 'assignments'].includes(sub) ? sub : 'overview',
+      detailId,
+      bookId: 'sci-8',
+      page: 28,
+      subject: 'All',
+    };
+  }
   return { route, bookId: 'sci-8', page: 28, subject: 'All' };
 }
 
@@ -93,6 +128,10 @@ function buildHash(route, opts = {}) {
   if (route === 'reader') return `#reader/${opts.bookId || 'sci-8'}/${opts.page || 28}`;
   if (route === 'library' && opts.subject && opts.subject !== 'All') {
     return `#library/${encodeURIComponent(opts.subject)}`;
+  }
+  if (route === 'educator') {
+    const sub = opts.sub || 'overview';
+    return opts.detailId ? `#educator/${sub}/${opts.detailId}` : `#educator/${sub}`;
   }
   return `#${route}`;
 }
@@ -116,6 +155,21 @@ export default function App() {
   const [activity, setActivity] = useState(() => loadActivity([]));
   const [readingEvents, setReadingEvents] = useState([]);
   const [focusStats, setFocusStats] = useState(() => loadFocusStats());
+
+  // --- Educator Dashboard state (separate from student state) ---
+  const [educatorSub, setEducatorSub] = useState(initialHash.educatorSub || 'overview');
+  const [educatorDetailId, setEducatorDetailId] = useState(initialHash.detailId || null);
+  const [educatorClassId, setEducatorClassId] = useState('cls-8a');
+  const [educatorSearch, setEducatorSearch] = useState('');
+  const [educatorAssignments, setEducatorAssignments] = useState(() => loadEducatorAssignments());
+
+  useEffect(() => {
+    saveEducatorAssignments(educatorAssignments);
+  }, [educatorAssignments]);
+
+  const educatorClasses = getEducatorClasses(DEFAULT_EDUCATOR);
+  const educatorStudents = getEnrichedStudents(educatorAssignments);
+  const educatorOverview = computeEducatorOverview(educatorAssignments, DEFAULT_EDUCATOR);
 
   const allBooks = [...customBooks, ...OFFICIAL_CATALOGUE];
   const flashcardsData = loadJSON(STORAGE_KEYS.flashcards, []);
@@ -192,6 +246,10 @@ export default function App() {
       }
       if (parsed.route === 'library') {
         setLibrarySubject(parsed.subject || 'All');
+      }
+      if (parsed.route === 'educator') {
+        setEducatorSub(parsed.educatorSub || 'overview');
+        setEducatorDetailId(parsed.detailId || null);
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -298,17 +356,100 @@ export default function App() {
     );
   }
 
-  // Screen 2: Login / Register / 5-Step Profile Setup
+  // Screen 2: Login / Register / 5-Step Profile Setup (with demo Student / Educator role toggle)
   if (route === 'login' || route === 'register') {
     return (
       <AuthOnboardingPage
         initialMode={route}
         onBackToLanding={() => navigate('landing')}
+        onEducatorLogin={() => {
+          setEducatorSub('overview');
+          setEducatorDetailId(null);
+          navigate('educator', { sub: 'overview' });
+        }}
         onComplete={(profile) => {
           setUser(profile);
           navigate('dashboard');
         }}
       />
+    );
+  }
+
+  // Educator Portal (separate layout, strictly 3 main sections: Overview, My Class, Assignments)
+  if (route === 'educator') {
+    const goEducator = (sub, detailId = null) => {
+      setEducatorSub(sub);
+      setEducatorDetailId(detailId);
+      navigate('educator', { sub, detailId });
+    };
+
+    const eduHeader = {
+      overview: {
+        title: 'Educator Overview',
+        subtitle: `${DEFAULT_EDUCATOR.school} • ${DEFAULT_EDUCATOR.subjectSpecialty}`,
+      },
+      classes: {
+        title: educatorDetailId ? 'Student Profile' : 'My Class',
+        subtitle: educatorDetailId
+          ? 'Detailed learning activity, progress, and assignments.'
+          : 'Monitor progress and support your assigned classes.',
+      },
+      assignments: {
+        title: educatorDetailId ? 'Assignment Details' : 'Assignments',
+        subtitle: educatorDetailId
+          ? 'Submission status and student-wise scores.'
+          : 'Track existing assignments or create new ones.',
+      },
+    }[educatorSub] || { title: 'Educator Overview', subtitle: '' };
+
+    return (
+      <Suspense fallback={<RouteLoader />}>
+        <EducatorLayout
+          section={`educator-${educatorSub}`}
+          educator={DEFAULT_EDUCATOR}
+          onNavigate={(id) => goEducator(id.replace('educator-', ''), null)}
+          onSwitchToStudent={() => navigate('dashboard')}
+          onLogout={() => navigate('landing')}
+          headerTitle={eduHeader.title}
+          headerSubtitle={eduHeader.subtitle}
+        >
+          {educatorSub === 'overview' && (
+            <EducatorOverviewPage
+              educator={DEFAULT_EDUCATOR}
+              overview={educatorOverview}
+              onOpenStudent={(stuId) => goEducator('classes', stuId)}
+              onOpenAssignments={() => goEducator('assignments', null)}
+            />
+          )}
+          {educatorSub === 'classes' && (
+            <EducatorMyClassPage
+              classes={educatorClasses}
+              students={educatorStudents}
+              selectedClassId={educatorClassId}
+              onSelectClass={setEducatorClassId}
+              searchQuery={educatorSearch}
+              onSearchChange={setEducatorSearch}
+              selectedStudentId={educatorDetailId}
+              onOpenStudent={(stuId) => goEducator('classes', stuId)}
+              onBackToList={() => goEducator('classes', null)}
+            />
+          )}
+          {educatorSub === 'assignments' && (
+            <EducatorAssignmentsPage
+              classes={educatorClasses}
+              students={educatorStudents}
+              assignments={educatorAssignments}
+              selectedAssignmentId={educatorDetailId}
+              onOpenAssignment={(asgId) => goEducator('assignments', asgId)}
+              onBackToList={() => goEducator('assignments', null)}
+              onOpenStudent={(stuId) => goEducator('classes', stuId)}
+              onCreateAssignment={(newAsg) =>
+                setEducatorAssignments((prev) => [newAsg, ...prev])
+              }
+            />
+          )}
+        </EducatorLayout>
+      </Suspense>
     );
   }
 

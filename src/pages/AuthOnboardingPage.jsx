@@ -3,8 +3,9 @@ import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Globe, School, Spar
 import { UnnatiLogo } from '../components/UnnatiLogo';
 import { BOARDS, STANDARDS, LANGUAGES } from '../data/unnatiData';
 
-export function AuthOnboardingPage({ initialMode = 'login', onComplete, onBackToLanding }) {
+export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducatorLogin, onBackToLanding }) {
   const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'onboarding'
+  const [role, setRole] = useState('student'); // 'student' | 'educator' (frontend demo role selector)
   const [step, setStep] = useState(1);
 
   const [form, setForm] = useState({
@@ -21,6 +22,10 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onBackTo
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
+    if (role === 'educator') {
+      onEducatorLogin?.();
+      return;
+    }
     onComplete({
       fullName: form.fullName || 'Aarav Kulkarni',
       firstName: (form.fullName || 'Aarav').split(' ')[0],
@@ -139,8 +144,42 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onBackTo
             <div className="unnati-card p-6 sm:p-8 animate-fade-up">
               <h1 className="text-[26px] font-bold text-text-primary">Welcome back!</h1>
               <p className="text-[14px] text-text-secondary mt-1">
-                Log in to continue learning with Unnati.
+                {role === 'educator'
+                  ? 'Sign in to monitor classes, students, and assignments.'
+                  : 'Log in to continue learning with Unnati.'}
               </p>
+
+              {/* Demo Role Selector (keeps student auth untouched) */}
+              <div className="mt-5 p-1 rounded-[12px] bg-background border border-border grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole('student');
+                    setForm((f) => ({ ...f, email: 'aarav.kulkarni@student.in' }));
+                  }}
+                  className={`h-9 rounded-[9px] text-[13px] font-bold transition-colors ${
+                    role === 'student'
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'text-text-secondary hover:text-primary'
+                  }`}
+                >
+                  Student
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole('educator');
+                    setForm((f) => ({ ...f, email: 'priya.deshmukh@unnati.edu.in' }));
+                  }}
+                  className={`h-9 rounded-[9px] text-[13px] font-bold transition-colors ${
+                    role === 'educator'
+                      ? 'bg-[#1E4E8C] text-white shadow-sm'
+                      : 'text-text-secondary hover:text-[#1E4E8C]'
+                  }`}
+                >
+                  Educator
+                </button>
+              </div>
 
               <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
                 <div>
@@ -190,7 +229,7 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onBackTo
                 </div>
 
                 <button type="submit" className="unnati-btn-primary w-full mt-2">
-                  <span>Login</span>
+                  <span>{role === 'educator' ? 'Enter Educator Dashboard' : 'Login'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>

@@ -130,10 +130,43 @@
   }
 }
 
-/* pdf.js selectable text layer overlay */
+/* pdf.js highlight overlay & selectable text layer */
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.pdf-highlight-rect {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  mix-blend-mode: multiply;
+  transition: filter 0.15s ease, box-shadow 0.2s ease;
+}
+.pdf-highlight-rect:hover {
+  filter: brightness(0.95);
+}
+@keyframes highlightPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(23, 107, 80, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(23, 107, 80, 0.25);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(23, 107, 80, 0);
+  }
+}
+.pdf-highlight-pulse {
+  animation: highlightPulse 0.9s ease-out 2;
+  outline: 2px solid rgba(23, 107, 80, 0.75);
+}
 .pdf-text-layer {
   position: absolute;
   inset: 0;
+  z-index: 10;
   overflow: hidden;
   line-height: 1;
   user-select: text;
@@ -148,7 +181,7 @@
   transform-origin: 0% 0%;
 }
 .pdf-text-layer ::selection {
-  background: rgba(244, 184, 96, 0.48);
+  background: rgba(244, 184, 96, 0.35);
   color: transparent;
 }
 

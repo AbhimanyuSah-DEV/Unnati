@@ -7,19 +7,24 @@ import {
   Menu,
   X,
   ArrowLeftRight,
+  Globe,
 } from 'lucide-react';
 import { UnnatiLogo } from '../UnnatiLogo';
+import { LANGUAGES } from '../../data/unnatiData';
+import { t } from '../../i18n/translations';
 
 // Strictly EXACTLY THREE navigation sections per specification (no AI Assistant tab)
 const EDUCATOR_NAV = [
-  { id: 'educator-overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'educator-classes', label: 'My Class', icon: Users },
-  { id: 'educator-assignments', label: 'Assignments', icon: ClipboardList },
+  { id: 'educator-overview', key: 'edu.overview', icon: LayoutDashboard },
+  { id: 'educator-classes', key: 'edu.myClass', icon: Users },
+  { id: 'educator-assignments', key: 'edu.assignments', icon: ClipboardList },
 ];
 
 export function EducatorLayout({
   section, // 'educator-overview' | 'educator-classes' | 'educator-assignments'
   educator,
+  language = 'English',
+  onLanguageChange,
   onNavigate,
   onSwitchToStudent,
   onLogout,
@@ -52,7 +57,7 @@ export function EducatorLayout({
 
           <div className="px-4 pt-4 pb-1">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-blue text-[#1E4E8C] text-[11px] font-bold uppercase tracking-wider">
-              Educator Portal
+              {t(language, 'edu.portal')}
             </span>
           </div>
 
@@ -72,7 +77,7 @@ export function EducatorLayout({
                   }`}
                 >
                   <Icon className="w-[19px] h-[19px] shrink-0" strokeWidth={active ? 2.2 : 1.9} />
-                  <span>{item.label}</span>
+                  <span>{t(language, item.key)}</span>
                 </button>
               );
             })}
@@ -86,7 +91,7 @@ export function EducatorLayout({
             className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13px] font-semibold text-primary hover:bg-light-green/60 transition-colors"
           >
             <ArrowLeftRight className="w-[17px] h-[17px]" strokeWidth={1.9} />
-            <span>Switch to Student View</span>
+            <span>{t(language, 'edu.switchStudent')}</span>
           </button>
           <button
             type="button"
@@ -94,7 +99,7 @@ export function EducatorLayout({
             className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium text-text-secondary hover:bg-red-50 hover:text-red-700 transition-colors"
           >
             <LogOut className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            <span>Logout</span>
+            <span>{t(language, 'nav.logout')}</span>
           </button>
         </div>
       </aside>
@@ -133,7 +138,7 @@ export function EducatorLayout({
                       }`}
                     >
                       <Icon className="w-5 h-5" />
-                      <span>{item.label}</span>
+                      <span>{t(language, item.key)}</span>
                     </button>
                   );
                 })}
@@ -146,7 +151,7 @@ export function EducatorLayout({
                 className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-semibold text-primary hover:bg-light-green/60"
               >
                 <ArrowLeftRight className="w-4 h-4" />
-                <span>Switch to Student View</span>
+                <span>{t(language, 'edu.switchStudent')}</span>
               </button>
               <button
                 type="button"
@@ -154,7 +159,7 @@ export function EducatorLayout({
                 className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] text-text-secondary hover:bg-red-50 hover:text-red-700"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <span>{t(language, 'nav.logout')}</span>
               </button>
             </div>
           </div>
@@ -187,6 +192,23 @@ export function EducatorLayout({
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {headerActions}
+            {onLanguageChange && (
+              <div className="relative flex items-center">
+                <Globe className="w-3.5 h-3.5 text-primary absolute left-2.5 pointer-events-none" />
+                <select
+                  aria-label="Website language"
+                  value={language}
+                  onChange={(e) => onLanguageChange(e.target.value)}
+                  className="h-9 py-0 leading-9 pl-7 pr-6 rounded-full border border-border bg-surface text-[12.5px] font-semibold text-text-primary focus:outline-none focus:border-primary"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex items-center gap-2 pl-1 pr-3 h-9 rounded-full border border-border bg-surface">
               <div className="w-7 h-7 rounded-full bg-[#1E4E8C] text-white text-[11px] font-bold flex items-center justify-center">
                 {educator.initials}
@@ -221,7 +243,7 @@ export function EducatorLayout({
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
-              <span>{item.label}</span>
+              <span>{t(language, item.key)}</span>
             </button>
           );
         })}

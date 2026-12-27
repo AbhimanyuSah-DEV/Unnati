@@ -31,6 +31,7 @@ import {
   Search,
   Loader2,
   Quote,
+  NotebookPen,
 } from 'lucide-react';
 import { TEXTBOOKS, READER_PAGES, LANGUAGES } from '../data/unnatiData';
 import {
@@ -39,13 +40,36 @@ import {
   formatPageBadge,
 } from '../data/catalogue';
 import { PdfViewer } from '../components/PdfViewer';
+import { BookmarkPopover } from '../components/reader/BookmarkPopover';
+import { NoteModal } from '../components/reader/NoteModal';
+import { StudyNotesDrawer } from '../components/reader/StudyNotesDrawer';
 import { loadBookmarks, saveBookmarks } from '../services/storageService';
-import { recordReadingEvent } from '../services/indexedDbService';
+import {
+  isIndexedDbAvailable,
+  recordReadingEvent,
+  listHighlightsByBook,
+  saveHighlight,
+  deleteHighlight as idbDeleteHighlight,
+  listBookmarksByBook,
+  saveBookmark as idbSaveBookmark,
+  deleteBookmark as idbDeleteBookmark,
+  listNotesByBook,
+  savePersonalNote,
+  deletePersonalNote as idbDeletePersonalNote,
+  saveReadingPosition,
+  getReadingPosition,
+} from '../services/indexedDbService';
+import {
+  createAnnotationId,
+  sortBookmarks,
+} from '../services/annotationService';
 import { toLocalDateKey } from '../services/metricsService';
 import { extractSinglePageText, searchTextbookRag } from '../services/textbookIndexService';
 import { getPageExplanation, generateDoubtAnswer } from '../services/aiService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
+import { evaluateQueryGuardrail } from '../services/guardrails';
 import { speakText, stopSpeaking } from '../services/voiceService';
+import { t } from '../i18n/translations';
 
 export function ReaderPage({
   bookId = 'sci-8',
@@ -63,7 +87,15 @@ export function ReaderPage({
   const [totalPages, setTotalPages] = useState(book.totalPages || 45);
   const [page, setPage] = useState(() => (book.pdfUrl ? Math.max(1, initialPage || 1) : initialPage || 28));
   const [zoom, setZoom] = useState(100);
-  const [bookmarkedPages, setBookmarkedPages] = useState(() => loadBookmarks(book.id, [1, 28]));
+  const [pdfFingerprint, setPdfFingerprint] = useState(null);
+  const [highlights, setHighlights] = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [bookmarkOpen, setBookmarkOpen] = useState(false);
+  const [studyNotesOpen, setStudyNotesOpen] = useState(false);
+  const [noteModal, setNoteModal] = useState({ open: false, mode: 'create', note: null, selectedText: '' });
+  const [focusedHighlightId, setFocusedHighlightId] = useState(null);
+  const [readerToast, setReaderToast] = useState('');
   const [aiOpen, setAiOpen] = useState(true);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [expandedChapter, setExpandedChapter] = useState(book.activeChapterId || 'ch-4');
@@ -86,31 +118,115 @@ export function ReaderPage({
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
 
+  const lang = user.language;
   const geminiLive = isGeminiConfigured();
 
+  const showToast = (msg) => {
+    setReaderToast(msg);
+    setTimeout(() => {
+      setReaderToast((cur) => (cur === msg ? '' : cur));
+    }, 2400);
+  };
+
+  // Load persisted highlights, bookmarks, notes & resume position from IndexedDB
   useEffect(() => {
+    let cancelled = false;
     setViewMode(book.pdfUrl ? 'pdf' : 'notes');
     setTotalPages(book.totalPages || 45);
     setPage(book.pdfUrl ? Math.max(1, initialPage || 1) : initialPage || 28);
+    setPdfFingerprint(null);
     setSearchOpen(false);
     setSearchQuery('');
-    setBookmarkedPages(loadBookmarks(book.id, [1, 28]));
+    setBookmarkOpen(false);
+    setStudyNotesOpen(false);
+    setNoteModal({ open: false, mode: 'create', note: null, selectedText: '' });
+    setFocusedHighlightId(null);
     setExpandedChapter(book.activeChapterId || book.chapters[0]?.id || '');
     setCustomAnswer(null);
     setSelectedQuote('');
     setSearchResults([]);
     stopSpeaking();
     setSpeaking(false);
+
+    (async () => {
+      if (!isIndexedDbAvailable()) {
+        showToast('Local storage unavailable — annotations will not persist.');
+        return;
+      }
+      try {
+        const [hl, bm, nt, pos] = await Promise.all([
+          listHighlightsByBook(book.id),
+          listBookmarksByBook(book.id),
+          listNotesByBook(book.id),
+          getReadingPosition(book.id),
+        ]);
+        if (cancelled) return;
+
+        // One-time migration from legacy numeric localStorage bookmarks array if IDB is empty
+        let finalBookmarks = bm;
+        if (finalBookmarks.length === 0) {
+          const legacy = loadBookmarks(book.id, []);
+          if (Array.isArray(legacy) && legacy.length > 0) {
+            const migrated = [];
+            for (const p of legacy) {
+              const pNum = Number(p);
+              if (pNum > 0) {
+                const ch = getChapterForPdfPage(book, pNum);
+                const rec = {
+                  id: createAnnotationId('bm'),
+                  textbookId: book.id,
+                  pageNumber: pNum,
+                  printedPage: pdfToPrintedPage(book, pNum),
+                  chapterId: ch?.id || null,
+                  chapterName: ch?.title || book.title,
+                  label: '',
+                };
+                const saved = await idbSaveBookmark(rec);
+                migrated.push(saved);
+              }
+            }
+            finalBookmarks = migrated;
+          }
+        }
+
+        if (cancelled) return;
+        setHighlights(hl);
+        setBookmarks(finalBookmarks);
+        setNotes(nt);
+
+        // Restore last saved reading position only if hash/initial wasn't explicitly overridden
+        if (!initialPage && pos?.pdfPage > 0) {
+          setPage(pos.pdfPage);
+        }
+      } catch (err) {
+        console.warn('Could not load annotations from IndexedDB:', err);
+        if (!cancelled) showToast('Could not load saved study notes.');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
     // Only reset reader state when switching textbooks (not when jumping pages via RAG citations)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id]);
 
+  // Keep legacy numeric bookmark array synced for backward compatibility
   useEffect(() => {
-    saveBookmarks(book.id, bookmarkedPages);
-  }, [book.id, bookmarkedPages]);
+    saveBookmarks(book.id, bookmarks.map((b) => b.pageNumber));
+  }, [book.id, bookmarks]);
 
+  // Save reading position to both IndexedDB (Resume Reading) & Dashboard state
   useEffect(() => {
     onProgressUpdate?.(book.id, page, totalPages);
+    const ch = getChapterForPdfPage(book, page);
+    saveReadingPosition({
+      textbookId: book.id,
+      pdfPage: page,
+      printedPage: pdfToPrintedPage(book, page),
+      chapterId: ch?.id || null,
+      totalPages,
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id, page, totalPages]);
 
@@ -154,9 +270,10 @@ export function ReaderPage({
     setPage(clamped);
   };
 
-  const handleDocLoaded = (n) => {
+  const handleDocLoaded = (n, fingerprint = null) => {
     setTotalPages((prev) => (prev === n ? prev : n));
     setPage((prev) => (prev > n ? 1 : prev));
+    if (fingerprint) setPdfFingerprint(fingerprint);
   };
 
   const handleSearchDone = (results) => {
@@ -165,39 +282,195 @@ export function ReaderPage({
     if (results[0]) jumpToPage(results[0].page);
   };
 
-  // Keyboard shortcuts: Left/Right page turn, +/- zoom, B bookmark, Esc clear search
+  // --- Bookmark CRUD ---
+  const handleSaveBookmark = async ({ id, pageNumber = page, label = '' }) => {
+    const ch = getChapterForPdfPage(book, pageNumber);
+    const existing =
+      (id && bookmarks.find((b) => b.id === id)) ||
+      bookmarks.find((b) => b.pageNumber === pageNumber);
+    const record = {
+      id: existing?.id || createAnnotationId('bm'),
+      textbookId: book.id,
+      pdfFingerprint,
+      pageNumber,
+      printedPage: pdfToPrintedPage(book, pageNumber),
+      chapterId: ch?.id || null,
+      chapterName: ch?.title || book.title,
+      label,
+      createdAt: existing?.createdAt || Date.now(),
+    };
+    try {
+      const saved = await idbSaveBookmark(record);
+      setBookmarks((prev) => {
+        const idx = prev.findIndex((b) => b.id === saved.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [...prev, saved];
+      });
+      showToast(existing ? 'Bookmark updated!' : `Bookmarked ${formatPageBadge(book, pageNumber)}`);
+    } catch {
+      showToast('Could not save bookmark. Check browser storage.');
+    }
+  };
+
+  const handleDeleteBookmark = async (id) => {
+    try {
+      await idbDeleteBookmark(id);
+      setBookmarks((prev) => prev.filter((b) => b.id !== id));
+      showToast('Bookmark removed');
+    } catch {
+      showToast('Could not remove bookmark.');
+    }
+  };
+
+  // --- Highlight CRUD ---
+  const handleCreateHighlight = async ({ selectedText, prefixText, suffixText, colour, positionData }) => {
+    const ch = getChapterForPdfPage(book, page);
+    const record = {
+      id: createAnnotationId('hl'),
+      textbookId: book.id,
+      pdfFingerprint,
+      pageNumber: page,
+      printedPage: pdfToPrintedPage(book, page),
+      chapterId: ch?.id || null,
+      chapterName: ch?.title || book.title,
+      selectedText,
+      prefixText,
+      suffixText,
+      colour,
+      positionData,
+    };
+    try {
+      const saved = await saveHighlight(record);
+      setHighlights((prev) => [...prev, saved]);
+      showToast('Highlight saved');
+    } catch {
+      showToast('Could not save highlight. Check browser storage.');
+    }
+  };
+
+  const handleUpdateHighlightColour = async (id, colour) => {
+    const target = highlights.find((h) => h.id === id);
+    if (!target) return;
+    try {
+      const updated = await saveHighlight({ ...target, colour });
+      setHighlights((prev) => prev.map((h) => (h.id === id ? updated : h)));
+    } catch {
+      showToast('Could not update highlight colour.');
+    }
+  };
+
+  const handleDeleteHighlight = async (id) => {
+    try {
+      await idbDeleteHighlight(id);
+      setHighlights((prev) => prev.filter((h) => h.id !== id));
+      showToast('Highlight deleted');
+    } catch {
+      showToast('Could not delete highlight.');
+    }
+  };
+
+  const handleJumpToHighlight = (hl) => {
+    jumpToPage(hl.pageNumber);
+    setFocusedHighlightId(hl.id);
+    setTimeout(() => {
+      setFocusedHighlightId((cur) => (cur === hl.id ? null : cur));
+    }, 2400);
+  };
+
+  // --- Personal Note CRUD ---
+  const handleOpenAddNote = (quoteText = '') => {
+    setNoteModal({ open: true, mode: 'create', note: null, selectedText: quoteText });
+  };
+
+  const handleOpenEditNote = (note) => {
+    setNoteModal({ open: true, mode: 'edit', note, selectedText: note.selectedText || '' });
+  };
+
+  const handleSaveNote = async (content) => {
+    const isEdit = noteModal.mode === 'edit' && noteModal.note;
+    const ch = getChapterForPdfPage(book, isEdit ? noteModal.note.pageNumber : page);
+    const record = {
+      id: isEdit ? noteModal.note.id : createAnnotationId('note'),
+      textbookId: book.id,
+      pdfFingerprint,
+      pageNumber: isEdit ? noteModal.note.pageNumber : page,
+      printedPage: isEdit ? noteModal.note.printedPage : pdfToPrintedPage(book, page),
+      chapterId: isEdit ? noteModal.note.chapterId : ch?.id || null,
+      chapterName: isEdit ? noteModal.note.chapterName : ch?.title || book.title,
+      selectedText: isEdit ? noteModal.note.selectedText || '' : noteModal.selectedText || '',
+      content,
+      createdAt: isEdit ? noteModal.note.createdAt : Date.now(),
+    };
+    try {
+      const saved = await savePersonalNote(record);
+      setNotes((prev) => {
+        const idx = prev.findIndex((n) => n.id === saved.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
+      setNoteModal({ open: false, mode: 'create', note: null, selectedText: '' });
+      showToast(isEdit ? 'Note updated' : 'Note saved');
+    } catch {
+      showToast('Could not save note. Check browser storage.');
+    }
+  };
+
+  const handleDeleteNote = async (id) => {
+    try {
+      await idbDeletePersonalNote(id);
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+      showToast('Note deleted');
+    } catch {
+      showToast('Could not delete note.');
+    }
+  };
+
+  // Keyboard shortcuts: Left/Right page turn, +/- zoom, Ctrl/Cmd+B bookmark, Esc close overlays
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = e.target?.tagName;
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setBookmarkOpen(false);
+        setStudyNotesOpen(false);
+        setNoteModal({ open: false, mode: 'create', note: null, selectedText: '' });
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        const existing = bookmarks.find((b) => b.pageNumber === page);
+        if (existing) setBookmarkOpen(true);
+        else handleSaveBookmark({ pageNumber: page, label: '' });
+        return;
+      }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight') jumpToPage(page + 1);
       else if (e.key === 'ArrowLeft') jumpToPage(page - 1);
       else if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(160, z + 10));
       else if (e.key === '-') setZoom((z) => Math.max(70, z - 10));
-      else if (e.key.toLowerCase() === 'b') {
-        setBookmarkedPages((prev) =>
-          prev.includes(page) ? prev.filter((p) => p !== page) : [...prev, page]
-        );
-      } else if (e.key === 'Escape') {
-        setSearchOpen(false);
-      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, totalPages]);
+  }, [page, totalPages, bookmarks]);
 
   const pageData = READER_PAGES[page] || READER_PAGES[28];
   const currentChapter = getChapterForPdfPage(book, page);
   const printedPage = pdfToPrintedPage(book, page);
   const pageBadge = formatPageBadge(book, page);
-  const isBookmarked = bookmarkedPages.includes(page);
-
-  const toggleBookmark = () => {
-    setBookmarkedPages((prev) =>
-      prev.includes(page) ? prev.filter((p) => p !== page) : [...prev, page]
-    );
-  };
+  const currentBookmark = bookmarks.find((b) => b.pageNumber === page);
+  const isBookmarked = Boolean(currentBookmark);
+  const totalAnnotations = highlights.length + bookmarks.length + notes.length;
+  const pageHighlights = highlights.filter((h) => h.pageNumber === page);
+  const sortedSidebarBookmarks = sortBookmarks(bookmarks, book.chapters || []);
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -215,7 +488,8 @@ export function ReaderPage({
       mode: aiMode,
       language: user.language,
       subject: book.subject,
-      page,
+      page: printedPage ?? page,
+      chapterTitle: currentChapter?.title || '',
     });
 
   const runAiRequest = async ({ mode, prompt = '', quote = '' }) => {
@@ -223,6 +497,27 @@ export function ReaderPage({
     setSpeaking(false);
     setAiOpen(true);
     setMobileAiOpen(window.innerWidth < 1024);
+
+    // Layer 1 Guardrail: refuse off-topic / unsafe / jailbreak before RAG or Gemini
+    if (prompt && !quote) {
+      const guard = evaluateQueryGuardrail(prompt, {
+        subject: book.subject,
+        language: user.language,
+      });
+      if (!guard.allowed && guard.reply) {
+        setCustomAnswer({
+          title: guard.reply.heading,
+          body: guard.reply.text,
+          bullets: guard.reply.bullets,
+          citation: guard.reply.citation,
+          sources: [],
+          isGrounded: false,
+          isGuardrail: true,
+          live: false,
+        });
+        return;
+      }
+    }
 
     // Retrieve real textbook context (Mode A: current page | Mode B: whole-book RAG)
     let retrievedPassages = [];
@@ -238,6 +533,21 @@ export function ReaderPage({
           },
         });
         retrievedPassages = result.passages || [];
+        // Always keep the student's exact selected excerpt as Source 1 when present
+        if (quote) {
+          retrievedPassages = [
+            {
+              bookId: book.id,
+              chapterId: currentChapter?.id || null,
+              chapterTitle: currentChapter?.title || book.title,
+              printedPage,
+              pdfPage: page,
+              text: quote,
+              excerpt: quote.slice(0, 200),
+            },
+            ...retrievedPassages.filter((p) => p.pdfPage !== page).slice(0, 3),
+          ];
+        }
       } else {
         const pageText = await extractSinglePageText(book, page);
         if (pageText || quote) {
@@ -263,7 +573,9 @@ export function ReaderPage({
         language: user.language,
         subject: book.subject,
         standard: user.standard,
-        chapterTitle: currentChapter?.title || '',
+        chapterTitle: currentChapter?.title
+          ? `${book.title} — ${currentChapter.title}`
+          : book.title,
         printedPage,
         pdfPage: page,
         selectedQuote: quote,
@@ -389,10 +701,10 @@ export function ReaderPage({
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-[15.5px] font-bold text-text-primary">AI Learning Companion</h2>
+              <h2 className="text-[15.5px] font-bold text-text-primary">{t(lang, 'reader.aiTitle')}</h2>
             </div>
             <p className="text-[12px] text-text-secondary">
-              Ask anything about your textbook!
+              {t(lang, 'reader.aiSub')}
             </p>
           </div>
           <button
@@ -430,7 +742,7 @@ export function ReaderPage({
                   ragMode === 'page' ? 'bg-primary text-white' : 'text-text-secondary hover:text-primary'
                 }`}
               >
-                This Page
+                {t(lang, 'reader.thisPage')}
               </button>
               <button
                 type="button"
@@ -439,7 +751,7 @@ export function ReaderPage({
                   ragMode === 'rag' ? 'bg-primary text-white' : 'text-text-secondary hover:text-primary'
                 }`}
               >
-                Whole Book
+                {t(lang, 'reader.wholeBook')}
               </button>
             </div>
             {indexStatus && (
@@ -467,10 +779,10 @@ export function ReaderPage({
         {/* Quick Action Buttons */}
         <div className="grid grid-cols-2 gap-1.5">
           {[
-            { id: 'simple', label: 'Explain Simply', icon: Lightbulb },
-            { id: 'story', label: 'Explain as a Story', icon: BookOpen },
-            { id: 'example', label: 'Real-Life Examples', icon: Compass },
-            { id: 'summary', label: 'Summarise Page', icon: ListChecks },
+            { id: 'simple', label: t(lang, 'reader.explainSimply'), icon: Lightbulb },
+            { id: 'story', label: t(lang, 'reader.explainStory'), icon: BookOpen },
+            { id: 'example', label: t(lang, 'reader.realExamples'), icon: Compass },
+            { id: 'summary', label: t(lang, 'reader.summarisePage'), icon: ListChecks },
           ].map((btn) => {
             const Icon = btn.icon;
             const active = !customAnswer && aiMode === btn.id;
@@ -496,7 +808,7 @@ export function ReaderPage({
             className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[10px] border border-border bg-background text-text-primary hover:border-primary text-[12px] font-semibold transition-colors"
           >
             <MessageCircleQuestion className="w-3.5 h-3.5 text-primary" />
-            <span>Ask a Doubt</span>
+            <span>{t(lang, 'reader.askDoubt')}</span>
           </button>
           <button
             type="button"
@@ -504,7 +816,7 @@ export function ReaderPage({
             className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[10px] border border-amber-accent/60 bg-amber-soft text-amber-dark hover:bg-amber-accent/30 text-[12px] font-bold transition-colors"
           >
             <Trophy className="w-3.5 h-3.5" />
-            <span>Quick Quiz</span>
+            <span>{t(lang, 'reader.quickQuiz')}</span>
           </button>
         </div>
 
@@ -558,12 +870,12 @@ export function ReaderPage({
                   {speaking ? (
                     <>
                       <VolumeX className="w-3.5 h-3.5" />
-                      <span>Stop</span>
+                      <span>{t(lang, 'reader.stop')}</span>
                     </>
                   ) : (
                     <>
                       <Volume2 className="w-3.5 h-3.5 text-primary" />
-                      <span>Listen</span>
+                      <span>{t(lang, 'reader.listen')}</span>
                     </>
                   )}
                 </button>
@@ -573,14 +885,14 @@ export function ReaderPage({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-text-primary hover:border-primary text-[11.5px] font-semibold transition-colors"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                  <span>{copied ? t(lang, 'reader.copied') : t(lang, 'reader.copy')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenTutor}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-primary hover:bg-light-green text-[11.5px] font-semibold transition-colors"
                 >
-                  <span>Follow-up</span>
+                  <span>{t(lang, 'reader.followUp')}</span>
                 </button>
               </div>
             </>
@@ -595,7 +907,7 @@ export function ReaderPage({
           type="text"
           value={doubtInput}
           onChange={(e) => setDoubtInput(e.target.value)}
-          placeholder="Ask about this page..."
+          placeholder={t(lang, 'reader.inputPlaceholder')}
           className="flex-1 h-10 px-3 rounded-[10px] bg-background border border-border text-[13px] focus:outline-none focus:border-primary focus:bg-white"
         />
         <button
@@ -633,16 +945,19 @@ export function ReaderPage({
           <div className="min-w-0">
             <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-[12px] text-text-secondary">
               <button type="button" onClick={onBackToLibrary} className="hover:text-primary font-medium">
-                My Library
+                {t(lang, 'nav.library')}
               </button>
               <span>/</span>
               <span>{book.subject}</span>
               <span>/</span>
               <span className="text-primary font-semibold">{book.title}</span>
             </nav>
-            <p className="text-[14.5px] sm:text-[15.5px] font-bold text-text-primary truncate leading-tight">
-              {book.title} — {pageBadge} of {totalPages}
-              {currentChapter ? ` • ${currentChapter.title}` : ''}
+            <p className="text-[13.5px] sm:text-[15.5px] font-bold text-text-primary truncate leading-tight">
+              <span className="sm:hidden">{book.title}</span>
+              <span className="hidden sm:inline">
+                {book.title} — {pageBadge} of {totalPages}
+                {currentChapter ? ` • ${currentChapter.title}` : ''}
+              </span>
             </p>
           </div>
         </div>
@@ -671,7 +986,7 @@ export function ReaderPage({
               setSpeaking(false);
               onLanguageChange(e.target.value);
             }}
-            className="h-9 py-0 leading-9 pl-2.5 pr-6 rounded-[10px] bg-background border border-border text-[12.5px] font-semibold text-text-primary focus:outline-none focus:border-primary"
+            className="hidden sm:block h-9 py-0 leading-9 pl-2.5 pr-6 rounded-[10px] bg-background border border-border text-[12.5px] font-semibold text-text-primary focus:outline-none focus:border-primary"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
@@ -680,17 +995,55 @@ export function ReaderPage({
             ))}
           </select>
 
+          {/* Existing Bookmark Icon with Integrated Popover Manager */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setStudyNotesOpen(false);
+                setBookmarkOpen((v) => !v);
+              }}
+              aria-label="Bookmarks (Ctrl/Cmd + B)"
+              title={isBookmarked ? 'Page bookmarked — click to manage (Ctrl/Cmd + B)' : 'Bookmark this page (Ctrl/Cmd + B)'}
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-[10px] border transition-colors ${
+                isBookmarked || bookmarkOpen
+                  ? 'bg-amber-soft border-amber-accent text-amber-dark'
+                  : 'bg-surface border-border text-text-secondary hover:bg-light-green hover:text-primary'
+              }`}
+            >
+              <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+            </button>
+            {bookmarkOpen && (
+              <BookmarkPopover
+                book={book}
+                currentPage={page}
+                currentChapter={currentChapter}
+                bookmarks={bookmarks}
+                onSaveBookmark={handleSaveBookmark}
+                onDeleteBookmark={handleDeleteBookmark}
+                onJumpToPage={jumpToPage}
+                onClose={() => setBookmarkOpen(false)}
+              />
+            )}
+          </div>
+
+          {/* Single Compact Study Notes Trigger */}
           <button
             type="button"
-            onClick={toggleBookmark}
-            aria-label="Toggle bookmark"
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-[10px] border transition-colors ${
-              isBookmarked
-                ? 'bg-light-green border-primary/40 text-primary'
-                : 'bg-surface border-border text-text-secondary hover:bg-light-green hover:text-primary'
-            }`}
+            onClick={() => {
+              setBookmarkOpen(false);
+              setStudyNotesOpen(true);
+            }}
+            title="My Study Notes (Highlights, Bookmarks & Notes)"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-[10px] border border-border bg-surface text-text-primary hover:bg-light-green hover:text-primary hover:border-primary/40 text-[12.5px] font-semibold transition-colors"
           >
-            <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+            <NotebookPen className="w-4 h-4 text-primary" />
+            <span className="hidden md:inline">Study Notes</span>
+            {totalAnnotations > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-light-green text-primary text-[10.5px] font-bold flex items-center justify-center tabular-nums">
+                {totalAnnotations}
+              </span>
+            )}
           </button>
 
           <button
@@ -727,7 +1080,7 @@ export function ReaderPage({
           <div className="space-y-5">
             <div>
               <div className="flex items-center justify-between mb-2.5">
-                <h2 className="text-[14px] font-bold text-text-primary">Contents</h2>
+                <h2 className="text-[14px] font-bold text-text-primary">{t(lang, 'reader.contents')}</h2>
               </div>
               {book.chapters.length === 0 ? (
                 <p className="text-[12px] text-text-secondary px-1">
@@ -770,21 +1123,28 @@ export function ReaderPage({
 
             <div className="pt-4 border-t border-border">
               <h3 className="text-[12px] font-bold uppercase tracking-wider text-text-secondary mb-2">
-                Bookmarks
+                {t(lang, 'reader.bookmarks')}
               </h3>
-              {bookmarkedPages.length === 0 ? (
-                <p className="text-[12px] text-text-secondary px-2">Press B to bookmark any page.</p>
+              {sortedSidebarBookmarks.length === 0 ? (
+                <p className="text-[12px] text-text-secondary px-2">Ctrl/Cmd + B to bookmark a page.</p>
               ) : (
                 <ul className="space-y-1">
-                  {bookmarkedPages.map((p) => (
-                    <li key={p}>
+                  {sortedSidebarBookmarks.map((bm) => (
+                    <li key={bm.id}>
                       <button
                         type="button"
-                        onClick={() => jumpToPage(p)}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[12.5px] text-text-secondary hover:bg-background hover:text-primary text-left"
+                        onClick={() => jumpToPage(bm.pageNumber)}
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[12px] text-left transition-colors ${
+                          bm.pageNumber === page
+                            ? 'bg-light-green/70 text-primary font-bold'
+                            : 'text-text-secondary hover:bg-background hover:text-primary'
+                        }`}
                       >
-                        <Bookmark className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span className="truncate tabular-nums">{formatPageBadge(book, p)}</span>
+                        <Bookmark className="w-3.5 h-3.5 text-amber-dark shrink-0" fill="currentColor" />
+                        <span className="truncate tabular-nums">
+                          {bm.printedPage ? `p${bm.printedPage}` : `PDF ${bm.pageNumber}`}
+                          {bm.label ? ` • ${bm.label}` : ''}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -795,10 +1155,10 @@ export function ReaderPage({
 
           <div className="pt-4 border-t border-border space-y-1">
             <p className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Shortcuts
+              {t(lang, 'reader.shortcuts')}
             </p>
             <p className="text-[11.5px] text-text-secondary">
-              ← / → Turn page • +/- Zoom • B Bookmark
+              ← / → Turn • +/- Zoom • Ctrl+B Bookmark • Esc Close
             </p>
           </div>
         </aside>
@@ -866,7 +1226,7 @@ export function ReaderPage({
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Official PDF</span>
+                    <span>{t(lang, 'reader.officialPdf')}</span>
                   </button>
                   <button
                     type="button"
@@ -878,7 +1238,7 @@ export function ReaderPage({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>AI Notes</span>
+                    <span>{t(lang, 'reader.aiNotes')}</span>
                   </button>
                 </div>
               )}
@@ -938,7 +1298,7 @@ export function ReaderPage({
                 onClick={() => setZoom(100)}
                 className="px-2.5 h-8 rounded-lg border border-border text-[12px] font-semibold text-text-secondary hover:bg-light-green hover:text-primary transition-colors"
               >
-                Fit Width
+                {t(lang, 'reader.fitWidth')}
               </button>
               {book.pdfUrl && (
                 <a
@@ -960,10 +1320,16 @@ export function ReaderPage({
               pdfUrl={book.pdfUrl}
               pageNumber={page}
               zoom={zoom}
+              highlights={pageHighlights}
+              focusedHighlightId={focusedHighlightId}
               searchQuery={searchQuery}
               searchTrigger={searchTrigger}
               onDocLoaded={handleDocLoaded}
               onTextSelected={handleTextSelected}
+              onCreateHighlight={handleCreateHighlight}
+              onUpdateHighlightColour={handleUpdateHighlightColour}
+              onDeleteHighlight={handleDeleteHighlight}
+              onAddNoteFromSelection={(snippet) => handleOpenAddNote(snippet)}
               onSearchResults={handleSearchDone}
             />
           ) : (
@@ -1042,7 +1408,7 @@ export function ReaderPage({
         className="lg:hidden fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 h-12 rounded-full bg-primary text-white font-bold text-[13.5px] shadow-elevated hover:bg-primary-hover transition-all"
       >
         <Sparkles className="w-4 h-4" />
-        <span>Ask Unnati AI</span>
+        <span>{t(lang, 'reader.askUnnatiBtn')}</span>
       </button>
 
       {/* Mobile AI Drawer */}
@@ -1055,6 +1421,52 @@ export function ReaderPage({
           <div className="relative bg-surface rounded-t-[24px] p-5 h-[82vh] shadow-elevated animate-fade-up">
             {renderAiPanelContent(true)}
           </div>
+        </div>
+      )}
+
+      {/* Study Notes Slide-Over Overlay (Highlights, Bookmarks, Notes) */}
+      <StudyNotesDrawer
+        open={studyNotesOpen}
+        book={book}
+        highlights={highlights}
+        bookmarks={bookmarks}
+        notes={notes}
+        onClose={() => setStudyNotesOpen(false)}
+        onJumpToPage={jumpToPage}
+        onJumpToHighlight={handleJumpToHighlight}
+        onUpdateHighlightColour={handleUpdateHighlightColour}
+        onDeleteHighlight={handleDeleteHighlight}
+        onSaveBookmark={handleSaveBookmark}
+        onDeleteBookmark={handleDeleteBookmark}
+        onAddPageNote={() => handleOpenAddNote('')}
+        onEditNote={handleOpenEditNote}
+        onDeleteNote={handleDeleteNote}
+      />
+
+      {/* Simple Text Note Modal (Selected-text or Page-level) */}
+      <NoteModal
+        open={noteModal.open}
+        mode={noteModal.mode}
+        initialNote={noteModal.note?.content || ''}
+        selectedText={noteModal.selectedText}
+        chapterName={
+          noteModal.mode === 'edit' && noteModal.note
+            ? noteModal.note.chapterName
+            : currentChapter?.title || book.title
+        }
+        pageBadge={
+          noteModal.mode === 'edit' && noteModal.note
+            ? formatPageBadge(book, noteModal.note.pageNumber)
+            : pageBadge
+        }
+        onSave={handleSaveNote}
+        onClose={() => setNoteModal({ open: false, mode: 'create', note: null, selectedText: '' })}
+      />
+
+      {/* Transient Confirmation Toast */}
+      {readerToast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-text-primary text-white text-[12.5px] font-semibold shadow-elevated animate-fade-up pointer-events-none">
+          {readerToast}
         </div>
       )}
     </div>

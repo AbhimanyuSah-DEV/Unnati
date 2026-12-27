@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Plus, Check, Clock, Trash2 } from 'lucide-react';
+import { t } from '../i18n/translations';
 
-export function PlannerPage({ tasks, onToggleTask, onAddTask, onDeleteTask }) {
+export function PlannerPage({ language = 'English', tasks, onToggleTask, onAddTask, onDeleteTask }) {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('Science');
   const [deadline, setDeadline] = useState('Today, 7:00 PM');
@@ -26,13 +27,13 @@ export function PlannerPage({ tasks, onToggleTask, onAddTask, onDeleteTask }) {
   return (
     <div className="space-y-6 animate-fade-up max-w-4xl">
       <div className="unnati-card p-5 sm:p-6">
-        <h2 className="text-[18px] font-bold text-text-primary">Add a Study Task</h2>
+        <h2 className="text-[18px] font-bold text-text-primary">{t(language, 'plan.addTitle')}</h2>
         <form onSubmit={handleSubmit} className="mt-4 grid sm:grid-cols-12 gap-3">
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Revise Chapter 4 definitions"
+            placeholder={t(language, 'plan.placeholder')}
             className="unnati-input sm:col-span-6"
           />
           <select
@@ -40,22 +41,22 @@ export function PlannerPage({ tasks, onToggleTask, onAddTask, onDeleteTask }) {
             onChange={(e) => setSubject(e.target.value)}
             className="unnati-input sm:col-span-3 font-semibold"
           >
-            <option>Science</option>
-            <option>Mathematics</option>
-            <option>English</option>
+            <option value="Science">{t(language, 'subj.Science')}</option>
+            <option value="Mathematics">{t(language, 'subj.Mathematics')}</option>
+            <option value="English">{t(language, 'subj.English')}</option>
           </select>
           <button type="submit" className="unnati-btn-primary sm:col-span-3">
             <Plus className="w-4 h-4" />
-            <span>Add Task</span>
+            <span>{t(language, 'plan.addBtn')}</span>
           </button>
         </form>
       </div>
 
       <div className="unnati-card p-5 sm:p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-[18px] font-bold text-text-primary">Your Schedule</h3>
+          <h3 className="text-[18px] font-bold text-text-primary">{t(language, 'plan.schedule')}</h3>
           <span className="text-[12.5px] font-bold px-3 py-1 rounded-full bg-light-green text-primary tabular-nums">
-            {completed} / {tasks.length} completed
+            {t(language, 'plan.completedCount', { done: completed, total: tasks.length })}
           </span>
         </div>
 
@@ -69,6 +70,7 @@ export function PlannerPage({ tasks, onToggleTask, onAddTask, onDeleteTask }) {
             >
               <button
                 type="button"
+                aria-label={task.done ? 'Mark incomplete' : 'Mark complete'}
                 onClick={() => onToggleTask(task.id)}
                 className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
                   task.done ? 'bg-primary border-primary text-white' : 'border-border bg-white'

@@ -29,7 +29,7 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
   if (compact) {
     return (
       <div
-        className="w-[82px] h-[108px] rounded-[12px] p-2.5 flex flex-col justify-between text-white shrink-0 shadow-sm relative overflow-hidden"
+        className="w-[88px] h-[112px] rounded-[12px] p-2.5 flex flex-col justify-between text-white shrink-0 shadow-sm relative overflow-hidden"
         style={{ backgroundColor: cfg.bg }}
       >
         <div className="absolute -right-4 -top-4 w-16 h-16 rounded-full bg-white/10" />
@@ -37,8 +37,8 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
           <Icon className="w-4 h-4 text-white" strokeWidth={2} />
         </div>
         <div>
-          <p className="text-[9px] font-bold tracking-wider text-white/80 uppercase">{standard}</p>
-          <p className="text-[10px] font-bold leading-tight mt-0.5 break-words">{title}</p>
+          <p className="text-[8.5px] font-bold tracking-wider text-white/80 uppercase">{standard}</p>
+          <p className="text-[9.5px] font-bold leading-tight mt-0.5 line-clamp-2">{title}</p>
         </div>
       </div>
     );

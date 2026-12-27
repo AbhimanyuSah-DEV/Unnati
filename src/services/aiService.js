@@ -1,12 +1,51 @@
 // Simulated multilingual AI service decoupled from UI components.
 // Ready to swap with a real Gemini / backend API endpoint in production.
 
-import { AI_RESPONSES_BY_MODE } from '../data/unnatiData';
+import { AI_RESPONSES_BY_MODE } from '../data/unnatiData.js';
+import { detectLanguageMix } from './geminiClient.js';
+import { evaluateQueryGuardrail } from './guardrails.js';
 
-export function getPageExplanation({ mode = 'simple', language = 'English', subject = 'Science', page = 28 }) {
+export function getPageExplanation({ mode = 'simple', language = 'English', subject = 'Science', page = 28, chapterTitle = '' }) {
   const pack = AI_RESPONSES_BY_MODE[language] || AI_RESPONSES_BY_MODE.English;
 
   if (subject === 'Mathematics') {
+    if (/triangle|altitude|median/i.test(chapterTitle)) {
+      const triPack = {
+        simple: {
+          title: 'Altitudes & Medians of a Triangle:',
+          body: 'An altitude measures a triangle’s straight height (90° to the base), while a median joins a vertex to the exact midpoint of the opposite side.',
+          bullets: [
+            'All 3 altitudes meet at one point called the orthocentre (O).',
+            'All 3 medians meet at one point called the centroid (G).',
+            'The centroid divides every median in the exact ratio 2 : 1.',
+          ],
+        },
+        story: {
+          title: 'Balancing a Cardboard Triangle:',
+          body: 'Draw all 3 medians on a cardboard triangle and mark where they cross (the centroid G). You can literally balance the entire triangle on the tip of your pencil right at G!',
+          bullets: ['Midpoint = exact half of a side', 'Median = vertex to midpoint', 'Centroid G = perfect balance point'],
+        },
+        example: {
+          title: 'Where triangles appear around you:',
+          body: 'Geometry helps engineers build super-strong structures:',
+          bullets: [
+            'Roof trusses and bridges use triangular beams for strength.',
+            'A carpenter’s set-square measures exact 90° altitudes.',
+            'Pizza slices balanced on one finger demonstrate centroids.',
+          ],
+        },
+        summary: {
+          title: `Altitudes & Medians (Page ${page}):`,
+          body: 'Key exam points from your Balbharati Mathematics chapter:',
+          bullets: [
+            'Altitude = perpendicular segment from vertex to opposite side.',
+            'Median = segment joining vertex to midpoint of opposite side.',
+            'Orthocentre = meeting point of altitudes; Centroid = meeting point of medians.',
+          ],
+        },
+      };
+      return triPack[mode] || triPack.simple;
+    }
     const mathPack = {
       English: {
         simple: {
@@ -110,9 +149,41 @@ export function getPageExplanation({ mode = 'simple', language = 'English', subj
 
 export function generateDoubtAnswer({ question, language = 'English', subject = 'Science', page = 28 }) {
   const q = question.trim();
+  const guard = evaluateQueryGuardrail(q, { subject, language });
+  if (!guard.allowed && guard.reply) {
+    return guard.reply;
+  }
   const lower = q.toLowerCase();
+  const detected = detectLanguageMix(q, language);
 
-  if (language === 'Marathi') {
+  // Mirror Hinglish / Minglish naturally even in offline fallback!
+  if (detected.style === 'hinglish') {
+    return {
+      heading: 'Bilkul! Simple Hinglish me samajhte hain:',
+      text: `Tumhara question ("${q}") ${subject} ke ek important topic se related hai. Chalo step-by-step easy language me dekhte hain:`,
+      bullets: [
+        'Pehle main definition ko apne words me samjho — ratna nahi hai!',
+        'Isko ghar ya daily life ke ek example se connect karo.',
+        'Exam me full marks ke liye formula aur SI unit clearly likhna.',
+      ],
+      citation: page ? `Source: ${subject} Balbharati • Class 8, Page ${page}` : `Context: ${subject} • Class 8`,
+    };
+  }
+
+  if (detected.style === 'minglish') {
+    return {
+      heading: 'Nakki! Sopya Minglish madhe samjuya:',
+      text: `Tumcha prashna ("${q}") ${subject} madhlya ek mahatwachya concept baddal ahe. Step-by-step easy padhatine baghuya:`,
+      bullets: [
+        'Aadhi mukhya definition sopya shabdat lakshat theva.',
+        'Rozchya jivnatlya ekhadya example shi joda.',
+        'Exam madhe formula ani SI unit vyavasthit liha.',
+      ],
+      citation: page ? `Source: ${subject} Balbharati • Class 8, Page ${page}` : `Context: ${subject} • Class 8`,
+    };
+  }
+
+  if (language === 'Marathi' || detected.style === 'mixed-mr-en') {
     if (lower.includes('photosynthesis') || lower.includes('प्रकाश')) {
       return {
         heading: 'प्रकाशसंश्लेषण (Photosynthesis) सोप्या मराठीत:',
@@ -137,7 +208,7 @@ export function generateDoubtAnswer({ question, language = 'English', subject = 
     };
   }
 
-  if (language === 'Hindi') {
+  if (language === 'Hindi' || detected.style === 'mixed-hi-en') {
     if (lower.includes('photosynthesis') || lower.includes('प्रकाश')) {
       return {
         heading: 'प्रकाश संश्लेषण (Photosynthesis) आसान हिन्दी में:',

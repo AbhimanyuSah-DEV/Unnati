@@ -26,7 +26,7 @@ test('Verified Science and Maths textbooks exist with exact PDF counts and +10 o
 });
 
 test('Chapter ranges are contiguous, non-overlapping, and obey pdfPage = printedPage + offset', () => {
-  for (const book of [science, maths]) {
+  for (const book of OFFICIAL_CATALOGUE.filter((b) => b.verificationStatus === 'verified-local')) {
     let expectedPrintedStart = 1;
     for (const ch of book.chapters) {
       assert.equal(ch.printedStart, expectedPrintedStart, `${book.id} gap/overlap before ${ch.title}`);
@@ -57,12 +57,13 @@ test('Chapter lookup fixes all prior audit mismatches', () => {
   assert.equal(getChapterForPdfPage(maths, 5), null); // front matter
 });
 
-test('Official portal entries are explicitly separated from local PDFs', () => {
-  const portals = OFFICIAL_CATALOGUE.filter((b) => b.verificationStatus === 'official-portal');
-  assert.ok(portals.length >= 4);
-  for (const p of portals) {
-    assert.equal(p.pdfUrl, null, `${p.id} portal entry must not claim a local pdfUrl`);
-    assert.ok(p.sourceUrl?.startsWith('https://'), `${p.id} missing official sourceUrl`);
+test('All 8 catalogue textbooks are verified local PDFs existing on disk', () => {
+  assert.equal(OFFICIAL_CATALOGUE.length, 8);
+  for (const b of OFFICIAL_CATALOGUE) {
+    assert.equal(b.verificationStatus, 'verified-local', `${b.id} should be verified-local`);
+    assert.ok(b.pdfUrl?.startsWith('/textbooks/class-8/'), `${b.id} missing local pdfUrl`);
+    assert.ok(fs.existsSync(`public${b.pdfUrl}`), `Missing file public${b.pdfUrl}`);
+    assert.ok(b.chapters.length > 0, `${b.id} missing chapter mapping`);
   }
   const cbse = OFFICIAL_CATALOGUE.filter((b) => b.boardId === 'cbse');
   assert.ok(cbse.some((b) => b.subject === 'Science'));

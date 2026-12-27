@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
 import { speakText, stopSpeaking } from '../services/voiceService';
+import { t } from '../i18n/translations';
 
 // Distinct, soft, high-contrast color themes — one per flashcard
 const CARD_THEMES = [
@@ -87,6 +88,7 @@ const STATUS_BADGE = {
 };
 
 export function FlashcardsPage({ user, onActivity }) {
+  const lang = user.language;
   const [cards, setCards] = useState(() => loadJSON(STORAGE_KEYS.flashcards, DEFAULT_FLASHCARDS));
   const [filter, setFilter] = useState('All');
   const [index, setIndex] = useState(0);
@@ -161,13 +163,13 @@ export function FlashcardsPage({ user, onActivity }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-3 py-1.5 rounded-full bg-light-green text-primary text-[12.5px] font-bold">
-            {masteredCount} Mastered
+            {t(lang, 'fc.mastered', { count: masteredCount })}
           </span>
           <span className="px-3 py-1.5 rounded-full bg-amber-soft text-amber-dark text-[12.5px] font-bold">
-            {practiceCount} Needs Practice
+            {t(lang, 'fc.needsPractice', { count: practiceCount })}
           </span>
           <span className="px-3 py-1.5 rounded-full bg-surface border border-border text-text-secondary text-[12.5px] font-semibold">
-            {cards.length} Total Cards
+            {t(lang, 'fc.total', { count: cards.length })}
           </span>
         </div>
 
@@ -177,7 +179,7 @@ export function FlashcardsPage({ user, onActivity }) {
           className="unnati-btn-primary h-10 px-4 text-[13.5px]"
         >
           <Plus className="w-4 h-4" />
-          <span>{showForm ? 'Close Form' : 'New Flashcard'}</span>
+          <span>{showForm ? t(lang, 'fc.closeForm') : t(lang, 'fc.newCard')}</span>
         </button>
       </div>
 
@@ -240,11 +242,11 @@ export function FlashcardsPage({ user, onActivity }) {
       {/* Filter Pills */}
       <div className="flex items-center justify-center sm:justify-start gap-1.5 overflow-x-auto pb-1">
         {[
-          { id: 'All', label: 'All Cards' },
-          { id: 'practice', label: 'Needs Practice' },
-          { id: 'Science', label: 'Science' },
-          { id: 'Mathematics', label: 'Mathematics' },
-          { id: 'English', label: 'English' },
+          { id: 'All', label: t(lang, 'fc.allCards') },
+          { id: 'practice', label: t(lang, 'fc.practice') },
+          { id: 'Science', label: t(lang, 'subj.Science') },
+          { id: 'Mathematics', label: t(lang, 'subj.Mathematics') },
+          { id: 'English', label: t(lang, 'subj.English') },
         ].map((f) => (
           <button
             key={f.id}
@@ -306,7 +308,7 @@ export function FlashcardsPage({ user, onActivity }) {
                 borderColor: theme.border,
                 color: theme.text,
               }}
-              className="relative z-10 w-full min-h-[460px] sm:min-h-[490px] rounded-[24px] border-2 shadow-elevated p-6 sm:p-7 flex flex-col justify-between cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
+              className="relative z-10 w-full min-h-[340px] sm:min-h-[490px] rounded-[24px] border-2 shadow-elevated p-5 sm:p-7 flex flex-col justify-between cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
             >
               {/* Top Row: Subject, Status, Audio & Delete */}
               <div className="flex items-center justify-between gap-2">
@@ -315,7 +317,7 @@ export function FlashcardsPage({ user, onActivity }) {
                     className="text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-white/90 shadow-sm"
                     style={{ color: theme.accent }}
                   >
-                    {current.subject}
+                    {t(lang, `subj.${current.subject}`)}
                   </span>
                   <span
                     className="text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm"
@@ -324,7 +326,11 @@ export function FlashcardsPage({ user, onActivity }) {
                       color: STATUS_BADGE[current.status]?.color || '#1E4E8C',
                     }}
                   >
-                    {STATUS_BADGE[current.status]?.label || 'Good'}
+                    {current.status === 'practice'
+                      ? t(lang, 'fc.practice')
+                      : current.status === 'mastered'
+                      ? t(lang, 'fc.masteredBtn')
+                      : t(lang, 'fc.good')}
                   </span>
                 </div>
 
@@ -356,12 +362,12 @@ export function FlashcardsPage({ user, onActivity }) {
               </div>
 
               {/* Center Question / Answer Content */}
-              <div className="my-8 text-center space-y-4 px-1">
+              <div className="my-4 sm:my-8 text-center space-y-3 sm:space-y-4 px-1">
                 <span
                   className="inline-block text-[11px] font-extrabold uppercase tracking-[0.16em] px-3 py-1 rounded-full bg-white/75"
                   style={{ color: theme.accent }}
                 >
-                  {flipped ? 'Answer' : 'Question'}
+                  {flipped ? t(lang, 'fc.answer') : t(lang, 'fc.question')}
                 </span>
                 <p
                   className={`${
@@ -391,17 +397,17 @@ export function FlashcardsPage({ user, onActivity }) {
                     className="hover:underline"
                     style={{ color: theme.accent }}
                   >
-                    {showHint ? 'Hide hint' : 'Show hint'}
+                    {showHint ? t(lang, 'fc.hideHint') : t(lang, 'fc.showHint')}
                   </button>
                 ) : (
                   <span style={{ color: theme.muted }} className="opacity-75">
-                    {flipped ? 'Flipped' : 'Card'}
+                    {flipped ? t(lang, 'fc.answer') : t(lang, 'fc.question')}
                   </span>
                 )}
 
                 <span className="inline-flex items-center gap-1" style={{ color: theme.accent }}>
                   <RotateCw className="w-3.5 h-3.5" />
-                  <span>Tap to flip</span>
+                  <span>{t(lang, 'fc.tapFlip')}</span>
                 </span>
 
                 <span className="tabular-nums" style={{ color: theme.muted }}>
@@ -424,7 +430,7 @@ export function FlashcardsPage({ user, onActivity }) {
                 }}
                 className="unnati-btn-secondary h-10 text-[13.5px]"
               >
-                <ChevronLeft className="w-4 h-4" /> Prev
+                <ChevronLeft className="w-4 h-4" /> {t(lang, 'fc.prev')}
               </button>
               <button
                 type="button"
@@ -435,7 +441,7 @@ export function FlashcardsPage({ user, onActivity }) {
                 }}
                 className="unnati-btn-secondary h-10 text-[13.5px]"
               >
-                Next <ChevronRight className="w-4 h-4" />
+                {t(lang, 'fc.next')} <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
@@ -446,21 +452,21 @@ export function FlashcardsPage({ user, onActivity }) {
                 onClick={() => rateCard('practice')}
                 className="h-10 px-2 rounded-[12px] bg-amber-soft border border-amber-accent/40 text-amber-dark font-bold text-[12px] hover:bg-amber-accent/35 transition-colors whitespace-nowrap"
               >
-                Practice
+                {t(lang, 'fc.practice')}
               </button>
               <button
                 type="button"
                 onClick={() => rateCard('good')}
                 className="h-10 px-2 rounded-[12px] bg-light-blue border border-[#BFD7FA] text-[#1E4E8C] font-bold text-[12px] hover:opacity-90 transition-opacity"
               >
-                Good
+                {t(lang, 'fc.good')}
               </button>
               <button
                 type="button"
                 onClick={() => rateCard('mastered')}
                 className="h-10 px-2 rounded-[12px] bg-primary text-white font-bold text-[12px] hover:bg-primary-hover inline-flex items-center justify-center gap-1 transition-colors"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" /> Mastered
+                <CheckCircle2 className="w-3.5 h-3.5" /> {t(lang, 'fc.masteredBtn')}
               </button>
             </div>
           </div>

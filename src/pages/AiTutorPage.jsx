@@ -16,8 +16,10 @@ import { INITIAL_CHAT_MESSAGES, TEXTBOOKS, LANGUAGES } from '../data/unnatiData'
 import { generateDoubtAnswer } from '../services/aiService';
 import { searchTextbookRag } from '../services/textbookIndexService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
+import { evaluateQueryGuardrail } from '../services/guardrails';
 import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
 import { speakText, stopSpeaking } from '../services/voiceService';
+import { t } from '../i18n/translations';
 
 const SUGGESTED_PROMPTS = [
   'Explain a difficult concept',
@@ -65,6 +67,7 @@ const DEFAULT_CONVERSATIONS = [
 ];
 
 export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
+  const lang = user.language;
   const [conversations, setConversations] = useState(() =>
     loadJSON(STORAGE_KEYS.chats, DEFAULT_CONVERSATIONS)
   );
@@ -107,6 +110,20 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
       title: c.messages.length <= 1 ? text.slice(0, 32) : c.title,
       messages: [...c.messages, studentMsg],
     }));
+
+    // Layer 1 Guardrail: block off-topic / unsafe / jailbreak BEFORE RAG or Gemini (zero fake citations!)
+    const guard = evaluateQueryGuardrail(text, {
+      subject: activeBook.subject,
+      language: user.language,
+    });
+    if (!guard.allowed && guard.reply) {
+      const blockedMsg = { id: `a-${Date.now() + 1}`, role: 'ai', ...guard.reply };
+      updateActiveConv((c) => ({
+        ...c,
+        messages: [...c.messages, blockedMsg],
+      }));
+      return;
+    }
 
     // Retrieve real textbook passages via RAG when PDF exists (never hardcode page: 28!)
     let retrievedPassages = [];
@@ -224,7 +241,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
           className="unnati-btn-primary w-full h-10 text-[13.5px]"
         >
           <Plus className="w-4 h-4" />
-          <span>New Conversation</span>
+          <span>{t(lang, 'tutor.newChat')}</span>
         </button>
 
         <div className="mt-5 space-y-5 overflow-y-auto flex-1">
@@ -280,7 +297,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
             </div>
             <div className="min-w-0">
               <h2 className="text-[16px] font-bold text-text-primary leading-tight flex items-center gap-2">
-                <span>Unnati AI Tutor</span>
+                <span>{t(lang, 'hdr.tutor.title')}</span>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                     geminiLive
@@ -288,11 +305,11 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
                       : 'bg-background border border-border text-text-secondary'
                   }`}
                 >
-                  {geminiLive ? 'AI Ready' : 'Basic Mode'}
+                  {geminiLive ? t(lang, 'tutor.aiReady') : t(lang, 'tutor.basicMode')}
                 </span>
               </h2>
               <p className="text-[12px] text-text-secondary truncate">
-                Your conversations are saved automatically on this device.
+                {t(lang, 'tutor.savedNote')}
               </p>
             </div>
           </div>
@@ -319,7 +336,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-[10px] bg-light-green text-primary text-[12.5px] font-bold hover:bg-primary hover:text-white transition-colors"
             >
               <Mic className="w-4 h-4" />
-              <span className="hidden sm:inline">Voice Mode</span>
+              <span className="hidden sm:inline">{t(lang, 'tutor.voiceMode')}</span>
             </button>
           </div>
         </div>
@@ -365,11 +382,11 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
                     >
                       {speakingMsgId === msg.id ? (
                         <>
-                          <VolumeX className="w-3.5 h-3.5" /> Stop
+                          <VolumeX className="w-3.5 h-3.5" /> {t(lang, 'reader.stop')}
                         </>
                       ) : (
                         <>
-                          <Volume2 className="w-3.5 h-3.5" /> Listen
+                          <Volume2 className="w-3.5 h-3.5" /> {t(lang, 'reader.listen')}
                         </>
                       )}
                     </button>
@@ -391,7 +408,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
           {/* Suggested Prompts */}
           {activeConv.messages.length <= 2 && (
             <div className="pt-2">
-              <p className="text-[12px] font-bold text-text-secondary mb-2">Suggested prompts</p>
+              <p className="text-[12px] font-bold text-text-secondary mb-2">{t(lang, 'tutor.suggested')}</p>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTED_PROMPTS.map((p) => (
                   <button
@@ -412,7 +429,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
         <div className="p-3.5 sm:p-4 border-t border-border bg-surface space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11.5px] font-semibold text-text-secondary mr-1">Reply in:</span>
+              <span className="text-[11.5px] font-semibold text-text-secondary mr-1">{t(lang, 'tutor.replyIn')}</span>
               {LANGUAGES.map((l) => {
                 const active = user.language === l.code;
                 return (
@@ -454,7 +471,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask your doubt here..."
+              placeholder={t(lang, 'tutor.placeholder')}
               className="flex-1 bg-transparent border-0 focus:outline-none text-[14px] text-text-primary placeholder:text-text-secondary/80 h-10"
             />
             <button

@@ -16,8 +16,9 @@ import {
   Mic,
 } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
-import { SUBJECT_CARDS } from '../data/unnatiData';
+import { SUBJECT_CARDS, LANGUAGES } from '../data/unnatiData';
 import { OFFICIAL_CATALOGUE, getChapterForPdfPage, formatPageBadge } from '../data/catalogue';
+import { t } from '../i18n/translations';
 
 const SUBJECT_ICONS = {
   Science: FlaskConical,
@@ -56,35 +57,37 @@ export function DashboardPage({
   const quizzesDone = metrics?.quizzesCompleted ?? quizStats?.quizzesCompleted ?? 0;
   const streakDays = metrics?.streak ?? 0;
 
+  const lang = user.language;
   const stats = [
     {
-      label: 'Pages Studied',
+      label: t(lang, 'dash.statPages'),
       value: String(pagesStudied),
-      hint: pagesStudied > 0 ? 'Unique pages read' : 'Open a textbook to start',
+      hint: pagesStudied > 0 ? t(lang, 'dash.statPagesHint') : t(lang, 'dash.statPagesEmpty'),
       icon: FileText,
       color: '#176B50',
       bg: '#DDF2E7',
     },
     {
-      label: 'Chapters Completed',
+      label: t(lang, 'dash.statChapters'),
       value: String(chaptersCompleted),
-      hint: chaptersCompleted > 0 ? '≥80% pages read' : 'Read to complete chapters',
+      hint: chaptersCompleted > 0 ? t(lang, 'dash.statChaptersHint') : t(lang, 'dash.statChaptersEmpty'),
       icon: CheckCircle2,
       color: '#1E4E8C',
       bg: '#E8F1FF',
     },
     {
-      label: 'Quiz Accuracy',
+      label: t(lang, 'dash.statQuiz'),
       value: accuracyPct !== null ? `${accuracyPct}%` : '—',
-      hint: quizzesDone > 0 ? `${quizzesDone} quiz${quizzesDone > 1 ? 'zes' : ''} taken` : 'Take your first quiz',
+      hint: quizzesDone > 0 ? `${quizzesDone} ${quizzesDone === 1 ? 'quiz' : 'quizzes'}` : t(lang, 'dash.statQuizEmpty'),
       icon: Target,
       color: '#5B3A8C',
       bg: '#F2EAFE',
+      isQuiz: true,
     },
     {
-      label: 'Learning Streak',
-      value: `${streakDays} ${streakDays === 1 ? 'Day' : 'Days'}`,
-      hint: streakDays > 0 ? 'Active daily habit' : 'Study today to start',
+      label: t(lang, 'dash.statStreak'),
+      value: `${streakDays} ${streakDays === 1 ? t(lang, 'dash.day') : t(lang, 'dash.days')}`,
+      hint: streakDays > 0 ? t(lang, 'dash.statStreakHint') : t(lang, 'dash.statStreakEmpty'),
       icon: Flame,
       color: '#9A6300',
       bg: '#FFEEDC',
@@ -107,23 +110,23 @@ export function DashboardPage({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-green text-primary text-[11.5px] font-bold">
-                  Continue Learning
+                  {t(lang, 'dash.continueLearning')}
                 </span>
                 <span className="text-[12px] font-semibold text-text-secondary">
-                  Science • Balbharati
+                  {t(lang, 'subj.Science')} • Balbharati
                 </span>
               </div>
               <h2 className="mt-2 text-[22px] sm:text-[26px] font-extrabold text-text-primary leading-tight">
                 {continueChapterTitle}
               </h2>
               <p className="text-[13.5px] text-text-secondary mt-0.5">
-                {sciBook?.title || 'General Science'} — {user.standard} • {continueBadge} of {continueTotal}
+                {sciBook?.title || 'General Science'} — {user.standard} • {continueBadge} / {continueTotal}
               </p>
 
               {/* Progress Bar */}
               <div className="mt-4 max-w-md">
                 <div className="flex items-center justify-between text-[12px] font-bold mb-1.5">
-                  <span className="text-primary">{continuePct}% pages studied</span>
+                  <span className="text-primary">{t(lang, 'dash.pagesStudiedPct', { pct: continuePct })}</span>
                   <span className="text-text-secondary tabular-nums">PDF {continuePage} / {continueTotal}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-border overflow-hidden">
@@ -136,22 +139,22 @@ export function DashboardPage({
             </div>
           </div>
 
-          <div className="flex flex-row md:flex-col gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 w-full md:w-auto">
             <button
               type="button"
               onClick={() => onOpenReader('sci-8', continuePage)}
-              className="unnati-btn-primary h-11 px-6 text-[14px] flex-1 md:flex-none whitespace-nowrap"
+              className="unnati-btn-primary h-11 px-5 text-[14px] w-full sm:flex-1 md:flex-none whitespace-nowrap"
             >
-              <span>Continue Reading</span>
+              <span>{t(lang, 'dash.continueReading')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenVoice}
-              className="unnati-btn-secondary h-10 px-4 text-[13px] flex-1 md:flex-none whitespace-nowrap"
+              className="unnati-btn-secondary h-10 px-4 text-[13px] w-full sm:flex-1 md:flex-none whitespace-nowrap"
             >
               <Mic className="w-4 h-4" />
-              <span>Ask by Voice</span>
+              <span>{t(lang, 'dash.askByVoice')}</span>
             </button>
           </div>
         </div>
@@ -161,7 +164,7 @@ export function DashboardPage({
       <section>
         <div className="flex items-center justify-between mb-3.5">
           <div>
-            <h2 className="text-[19px] sm:text-[21px] font-bold text-text-primary">My Subjects</h2>
+            <h2 className="text-[19px] sm:text-[21px] font-bold text-text-primary">{t(lang, 'dash.mySubjects')}</h2>
             <p className="text-[13px] text-text-secondary">
               {user.board} • {user.standard}
             </p>
@@ -171,7 +174,7 @@ export function DashboardPage({
             onClick={() => onOpenLibrary('All')}
             className="text-[13.5px] font-semibold text-primary hover:underline inline-flex items-center gap-1"
           >
-            View all textbooks <ChevronRight className="w-4 h-4" />
+            {t(lang, 'dash.viewAllTextbooks')} <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
@@ -206,17 +209,17 @@ export function DashboardPage({
                 </div>
 
                 <h3 className="mt-4 text-[18px] font-bold text-text-primary group-hover:text-primary transition-colors">
-                  {subj.name}
+                  {t(lang, `subj.${subj.id}`)}
                 </h3>
-                <p className="text-[12.5px] text-text-secondary mt-0.5">{subj.desc}</p>
+                <p className="text-[12.5px] text-text-secondary mt-0.5">{t(lang, `subj.${subj.id}.desc`)}</p>
 
                 <div className="mt-4">
                   <div className="flex items-center justify-between text-[12px] font-semibold text-text-secondary mb-1.5">
                     <span>
-                      {realDone} / {realTotal} chapters
+                      {t(lang, 'dash.chaptersCount', { done: realDone, total: realTotal })}
                     </span>
                     <span className="inline-flex items-center gap-0.5 font-bold" style={{ color: subj.accentColor }}>
-                      Open <ChevronRight className="w-3.5 h-3.5" />
+                      {t(lang, 'dash.open')} <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-white/80 overflow-hidden">
@@ -237,11 +240,13 @@ export function DashboardPage({
         <div className="unnati-card unnati-card-hover p-5 sm:p-6 flex items-center justify-between gap-4 bg-gradient-to-r from-primary to-[#1F8262] text-white border-transparent">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-light-green">
-              AI Tutor
+              {t(lang, 'nav.tutor')}
             </span>
-            <h3 className="mt-1 text-[18px] font-bold">Have a doubt? Ask your AI learning companion.</h3>
+            <h3 className="mt-1 text-[18px] font-bold">{t(lang, 'dash.aiCardTitle')}</h3>
             <p className="text-[13px] text-white/80 mt-1">
-              Answers in {user.language} with textbook citations.
+              {t(lang, 'dash.aiCardSub', {
+                lang: LANGUAGES.find((l) => l.code === user.language)?.native || user.language,
+              })}
             </p>
             <button
               type="button"
@@ -249,7 +254,7 @@ export function DashboardPage({
               className="mt-4 inline-flex items-center gap-2 px-4 h-10 rounded-[10px] bg-white text-primary font-bold text-[13.5px] hover:bg-light-green transition-colors"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Ask AI</span>
+              <span>{t(lang, 'dash.askAi')}</span>
             </button>
           </div>
           <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-white/15 items-center justify-center shrink-0">
@@ -260,13 +265,13 @@ export function DashboardPage({
         <div className="unnati-card unnati-card-hover p-5 sm:p-6 flex items-center justify-between gap-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-              My Library
+              {t(lang, 'nav.library')}
             </span>
             <h3 className="mt-1 text-[18px] font-bold text-text-primary">
-              Explore your textbooks and continue reading.
+              {t(lang, 'dash.libCardTitle')}
             </h3>
             <p className="text-[13px] text-text-secondary mt-1">
-              Official Balbharati PDFs for {user.standard}.
+              {t(lang, 'dash.libCardSub', { std: user.standard })}
             </p>
             <button
               type="button"
@@ -274,7 +279,7 @@ export function DashboardPage({
               className="mt-4 unnati-btn-secondary h-10 px-4 text-[13.5px]"
             >
               <BookOpen className="w-4 h-4" />
-              <span>Open Library</span>
+              <span>{t(lang, 'dash.openLibrary')}</span>
             </button>
           </div>
           <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-light-green items-center justify-center shrink-0">
@@ -287,7 +292,7 @@ export function DashboardPage({
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((st) => {
           const Icon = st.icon;
-          const isQuiz = st.label === 'Quiz Accuracy';
+          const isQuiz = Boolean(st.isQuiz);
           return (
             <button
               key={st.label}
@@ -320,14 +325,14 @@ export function DashboardPage({
         {/* Recent Activity */}
         <div className="lg:col-span-6 unnati-card p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-[18px] font-bold text-text-primary">Recent Activity</h3>
-            <span className="text-[12px] font-semibold text-text-secondary">Recorded live</span>
+            <h3 className="text-[18px] font-bold text-text-primary">{t(lang, 'dash.recentActivity')}</h3>
+            <span className="text-[12px] font-semibold text-text-secondary">{t(lang, 'dash.recordedLive')}</span>
           </div>
           {activityFeed.length === 0 ? (
             <div className="py-10 text-center space-y-2 rounded-[12px] bg-background border border-dashed border-border">
-              <p className="text-[14px] font-bold text-text-primary">No study activity yet</p>
+              <p className="text-[14px] font-bold text-text-primary">{t(lang, 'dash.noActivityTitle')}</p>
               <p className="text-[12.5px] text-text-secondary max-w-xs mx-auto">
-                Open a textbook, complete a quiz, create a flashcard, or finish a focus timer to see real progress here.
+                {t(lang, 'dash.noActivitySub')}
               </p>
             </div>
           ) : (
@@ -360,13 +365,13 @@ export function DashboardPage({
         <div className="lg:col-span-6 unnati-card p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[18px] font-bold text-text-primary">Today’s Study Tasks</h3>
+              <h3 className="text-[18px] font-bold text-text-primary">{t(lang, 'dash.todaysTasks')}</h3>
               <button
                 type="button"
                 onClick={onOpenPlanner}
                 className="text-[13px] font-semibold text-primary hover:underline"
               >
-                View Full Planner
+                {t(lang, 'dash.viewFullPlanner')}
               </button>
             </div>
             <div className="space-y-2.5">

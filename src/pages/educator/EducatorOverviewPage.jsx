@@ -246,20 +246,20 @@ export function EducatorOverviewPage({ educator, overview, onOpenStudent, onOpen
       )}
 
       {/* 4 Derived Summary Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((st) => {
           const Icon = st.icon;
           return (
-            <div key={st.label} className="unnati-card p-4 sm:p-5 flex items-center gap-3.5">
+            <div key={st.label} className="unnati-card p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
               <div
                 className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0"
                 style={{ backgroundColor: st.bg, color: st.color }}
               >
                 <Icon className="w-5 h-5" strokeWidth={2} />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[12px] font-medium text-text-secondary truncate">{st.label}</p>
-                <p className="text-[21px] sm:text-[23px] font-extrabold text-text-primary leading-tight tabular-nums">
+                <p className="text-[20px] sm:text-[22px] font-extrabold text-text-primary leading-tight tabular-nums truncate">
                   {st.value}
                 </p>
                 <p className="text-[11px] font-semibold text-primary mt-0.5 truncate">{st.hint}</p>
@@ -329,7 +329,7 @@ export function EducatorOverviewPage({ educator, overview, onOpenStudent, onOpen
               {overview.attentionList.map((stu) => (
                 <div
                   key={stu.studentId}
-                  className="p-3.5 rounded-[12px] bg-background border border-border flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-[12px] bg-background border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-full bg-amber-soft text-amber-dark text-[12px] font-bold flex items-center justify-center shrink-0">
@@ -346,7 +346,7 @@ export function EducatorOverviewPage({ educator, overview, onOpenStudent, onOpen
                   <button
                     type="button"
                     onClick={() => onOpenStudent(stu.studentId)}
-                    className="unnati-btn-secondary h-8 px-3 text-[12px] shrink-0 whitespace-nowrap"
+                    className="unnati-btn-secondary h-8 px-3 text-[12px] shrink-0 whitespace-nowrap w-full sm:w-auto"
                   >
                     View Profile
                   </button>

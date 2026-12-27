@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Timer, Play, Pause, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { recordFocusSession } from '../services/storageService';
+import { t } from '../i18n/translations';
 
-export function StudyTimer({ onSessionComplete }) {
+export function StudyTimer({ language = 'English', onSessionComplete }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState('focus'); // 'focus' (25m) | 'break' (5m)
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
@@ -60,7 +61,7 @@ export function StudyTimer({ onSessionComplete }) {
       >
         <Timer className="w-4 h-4 text-primary shrink-0" />
         <span className="hidden md:inline font-semibold">
-          {running ? 'Studying' : 'Start Study'}
+          {running ? t(language, 'timer.studying') : t(language, 'timer.startStudy')}
         </span>
         <span className="hidden md:inline opacity-40">•</span>
         <span>
@@ -73,10 +74,10 @@ export function StudyTimer({ onSessionComplete }) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[13.5px] font-bold text-text-primary leading-tight">
-                {running ? 'Great focus! Keep going' : "Let's start a study session!"}
+                {running ? t(language, 'timer.runningTitle') : t(language, 'timer.prompt')}
               </p>
               <p className="text-[11.5px] text-text-secondary mt-0.5">
-                Pick a subject and stay distraction-free.
+                {t(language, 'timer.sub')}
               </p>
             </div>
           </div>
@@ -89,7 +90,7 @@ export function StudyTimer({ onSessionComplete }) {
                 mode === 'focus' ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-primary'
               }`}
             >
-              25m Study
+              {t(language, 'timer.study25')}
             </button>
             <button
               type="button"
@@ -98,7 +99,7 @@ export function StudyTimer({ onSessionComplete }) {
                 mode === 'break' ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-primary'
               }`}
             >
-              5m Break
+              {t(language, 'timer.break5')}
             </button>
           </div>
 
@@ -107,14 +108,16 @@ export function StudyTimer({ onSessionComplete }) {
               {mins}:{secs}
             </p>
             <p className="text-[12px] text-text-secondary mt-1.5 font-medium">
-              {mode === 'focus' ? `Studying ${subject} — you’ve got this!` : 'Take a quick stretch and sip water.'}
+              {mode === 'focus'
+                ? t(language, 'timer.focusing', { subject: t(language, `subj.${subject}`) })
+                : t(language, 'timer.breakMsg')}
             </p>
           </div>
 
           {doneBanner && (
             <div className="p-2 rounded-lg bg-light-green text-primary text-[12px] font-bold flex items-center justify-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Session logged (+25 min)!</span>
+              <span>{t(language, 'timer.logged')}</span>
             </div>
           )}
 
@@ -124,9 +127,9 @@ export function StudyTimer({ onSessionComplete }) {
             aria-label="Study subject"
             className="w-full h-9 py-0 leading-9 px-2.5 rounded-[10px] border border-border bg-background text-[12.5px] font-semibold"
           >
-            <option>Science</option>
-            <option>Mathematics</option>
-            <option>English</option>
+            <option value="Science">{t(language, 'subj.Science')}</option>
+            <option value="Mathematics">{t(language, 'subj.Mathematics')}</option>
+            <option value="English">{t(language, 'subj.English')}</option>
           </select>
 
           <div className="flex items-center gap-2">
@@ -137,11 +140,11 @@ export function StudyTimer({ onSessionComplete }) {
             >
               {running ? (
                 <>
-                  <Pause className="w-3.5 h-3.5" /> Pause
+                  <Pause className="w-3.5 h-3.5" /> {t(language, 'timer.pauseBtn')}
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> Start Session
+                  <Play className="w-3.5 h-3.5" /> {t(language, 'timer.startBtn')}
                 </>
               )}
             </button>

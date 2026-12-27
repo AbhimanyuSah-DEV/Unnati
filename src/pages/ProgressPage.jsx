@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SUBJECT_CARDS } from '../data/unnatiData';
 import { QUIZ_BANK } from '../services/aiService';
+import { t } from '../i18n/translations';
 
 function formatMinutes(totalMin) {
   const m = Math.max(0, Math.round(totalMin || 0));
@@ -23,7 +24,7 @@ function formatMinutes(totalMin) {
   return rem > 0 ? `${h}h ${rem}m` : `${h}h`;
 }
 
-export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizComplete }) {
+export function ProgressPage({ language = 'English', quizStats, metrics, readingProgress = {}, onQuizComplete }) {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'quiz'
   const [quizSubject, setQuizSubject] = useState('Science');
   const [qIndex, setQIndex] = useState(0);
@@ -81,7 +82,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
                 : 'text-text-secondary hover:text-primary'
             }`}
           >
-            Progress Overview
+            {t(language, 'prog.overview')}
           </button>
           <button
             type="button"
@@ -93,7 +94,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Practice Quiz</span>
+            <span>{t(language, 'prog.quiz')}</span>
           </button>
         </div>
 
@@ -105,7 +106,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
               className="unnati-btn-secondary h-10 px-4 text-[13px]"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Report</span>
+              <span>{t(language, 'prog.printReport')}</span>
             </button>
             <button
               type="button"
@@ -130,7 +131,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
               className="unnati-btn-secondary h-10 px-4 text-[13px]"
             >
               <Download className="w-4 h-4" />
-              <span>Download Report</span>
+              <span>{t(language, 'prog.downloadReport')}</span>
             </button>
             <button
               type="button"
@@ -138,7 +139,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
               className="unnati-btn-primary h-10 px-5 text-[13.5px]"
             >
               <Target className="w-4 h-4" />
-              <span>Take a Quick Quiz</span>
+              <span>{t(language, 'prog.takeQuiz')}</span>
             </button>
           </div>
         )}
@@ -150,36 +151,36 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
-                label: 'Total Study Time',
+                label: t(language, 'prog.totalStudyTime'),
                 value: formatMinutes(totalStudyMinutes),
-                sub: totalStudyMinutes > 0 ? 'Active reading & focus' : 'Start reading or timer',
+                sub: totalStudyMinutes > 0 ? t(language, 'dash.recordedLive') : t(language, 'dash.statPagesEmpty'),
                 icon: BookCheck,
                 bg: '#DDF2E7',
                 color: '#176B50',
               },
               {
-                label: 'Avg Quiz Accuracy',
+                label: t(language, 'prog.avgAccuracy'),
                 value: accuracyPct !== null ? `${accuracyPct}%` : '—',
                 sub:
                   (quizStats?.quizzesCompleted ?? 0) > 0
-                    ? `${quizStats.quizzesCompleted} quiz${quizStats.quizzesCompleted > 1 ? 'zes' : ''} completed`
-                    : 'No quizzes taken yet',
+                    ? `${quizStats.quizzesCompleted} ${quizStats.quizzesCompleted === 1 ? 'quiz' : 'quizzes'}`
+                    : t(language, 'dash.statQuizEmpty'),
                 icon: Target,
                 bg: '#E8F1FF',
                 color: '#1E4E8C',
               },
               {
-                label: 'Active Streak',
-                value: `${streak} ${streak === 1 ? 'Day' : 'Days'}`,
-                sub: streak > 0 ? 'Consecutive study days' : 'Qualify with 1 min today',
+                label: t(language, 'prog.activeStreak'),
+                value: `${streak} ${streak === 1 ? t(language, 'dash.day') : t(language, 'dash.days')}`,
+                sub: streak > 0 ? t(language, 'dash.statStreakHint') : t(language, 'dash.statStreakEmpty'),
                 icon: Flame,
                 bg: '#FFEEDC',
                 color: '#9A6300',
               },
               {
-                label: 'Badges Earned',
+                label: t(language, 'prog.badgesEarned'),
                 value: String(badges.length),
-                sub: badges[0] || 'Keep learning to unlock',
+                sub: badges[0] || t(language, 'dash.statStreakEmpty'),
                 icon: Award,
                 bg: '#F2EAFE',
                 color: '#5B3A8C',
@@ -207,9 +208,9 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
           {/* Weekly Chart + Subject Mastery */}
           <div className="grid lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 unnati-card p-6">
-              <h2 className="text-[18px] font-bold text-text-primary">Weekly Study Minutes</h2>
+              <h2 className="text-[18px] font-bold text-text-primary">{t(language, 'prog.weeklyMinutes')}</h2>
               <p className="text-[13px] text-text-secondary mt-0.5">
-                Consistent daily reading builds stronger retention.
+                {t(language, 'prog.weeklySub')}
               </p>
               <div className="mt-8 h-52 flex items-end justify-between gap-3">
                 {weeklyData.map((d) => {
@@ -236,9 +237,9 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
 
             <div className="lg:col-span-5 unnati-card p-6 flex flex-col justify-between">
               <div>
-                <h2 className="text-[18px] font-bold text-text-primary">Subject Mastery</h2>
+                <h2 className="text-[18px] font-bold text-text-primary">{t(language, 'prog.subjectMastery')}</h2>
                 <p className="text-[13px] text-text-secondary mt-0.5">
-                  Chapter progress & instant quiz practice.
+                  {t(language, 'prog.subjectSub')}
                 </p>
                 <div className="mt-6 space-y-5">
                   {SUBJECT_CARDS.map((s) => {
@@ -249,7 +250,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
                     return (
                       <div key={s.id}>
                         <div className="flex items-center justify-between text-[13.5px] font-bold mb-1.5">
-                          <span className="text-text-primary">{s.name}</span>
+                          <span className="text-text-primary">{t(language, `subj.${s.id}`)}</span>
                           <div className="flex items-center gap-2.5">
                             <span style={{ color: s.accentColor }} className="tabular-nums">
                               {livePct}%
@@ -270,7 +271,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
                           />
                         </div>
                         <p className="text-[12px] text-text-secondary mt-1">
-                          {doneCh} of {totalCh} chapters read • {sm?.quizPct !== null && sm?.quizPct !== undefined ? `Quiz ${sm.quizPct}%` : 'No quiz yet'}
+                          Read {sm?.readingPct ?? 0}% ({doneCh}/{totalCh} ch.) • {sm?.quizPct !== null && sm?.quizPct !== undefined ? `Quiz ${sm.quizPct}%` : 'No quiz yet'}
                         </p>
                       </div>
                     );
@@ -283,7 +284,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
           {/* Quiz History */}
           {quizStats?.history?.length > 0 && (
             <div className="unnati-card p-5 sm:p-6">
-              <h3 className="text-[17px] font-bold text-text-primary mb-3.5">Recent Quiz Attempts</h3>
+              <h3 className="text-[17px] font-bold text-text-primary mb-3.5">{t(language, 'prog.recentQuizzes')}</h3>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {quizStats.history.slice(0, 6).map((h) => (
                   <div

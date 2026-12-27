@@ -13,6 +13,7 @@ import { LANGUAGES, VOICE_SAMPLES, TEXTBOOKS } from '../data/unnatiData';
 import { generateDoubtAnswer } from '../services/aiService';
 import { searchTextbookRag } from '../services/textbookIndexService';
 import { callGeminiTutor, isGeminiConfigured } from '../services/geminiClient';
+import { evaluateQueryGuardrail } from '../services/guardrails';
 import {
   isRecognitionSupported,
   isTtsSupported,
@@ -20,6 +21,7 @@ import {
   speakText,
   stopSpeaking,
 } from '../services/voiceService';
+import { t } from '../i18n/translations';
 
 const STATE_CONFIG = {
   IDLE: {
@@ -45,6 +47,7 @@ const STATE_CONFIG = {
 };
 
 export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
+  const lang = user.language;
   const sample = VOICE_SAMPLES[user.language] || VOICE_SAMPLES.Marathi;
   const [voiceState, setVoiceState] = useState('IDLE');
   const [muted, setMuted] = useState(false);
@@ -56,6 +59,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
   const liveMicAvailable = isRecognitionSupported();
   const ttsAvailable = isTtsSupported();
   const cfg = STATE_CONFIG[voiceState];
+  const stateLabel = t(lang, `voice.${voiceState.toLowerCase()}`);
 
   // Refresh default sample transcript when language changes while idle
   useEffect(() => {
@@ -93,6 +97,17 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
   const respondToQuery = async (spokenText) => {
     setStudentLine(spokenText);
     setVoiceState('THINKING');
+
+    const guard = evaluateQueryGuardrail(spokenText, {
+      subject: 'Science',
+      language: user.language,
+    });
+    if (!guard.allowed && guard.reply) {
+      const msg = `${guard.reply.heading}. ${guard.reply.text}`;
+      setAiLine(msg);
+      speakExplanation(msg);
+      return;
+    }
 
     const sciBook = TEXTBOOKS.find((b) => b.id === 'sci-8');
     let retrievedPassages = [];
@@ -185,10 +200,10 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             </span>
           </div>
           <h2 className="text-[32px] sm:text-[40px] font-extrabold tracking-tight text-text-primary leading-tight">
-            Talk to Unnati
+            {t(lang, 'voice.title')}
           </h2>
           <p className="text-[15px] text-text-secondary mt-1.5">
-            Ask anything. Learn through conversation.
+            {t(lang, 'voice.sub')}
           </p>
         </div>
 
@@ -258,7 +273,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             })}
           </div>
 
-          <p className="mt-4 text-[20px] font-bold text-primary">{cfg.label}</p>
+          <p className="mt-4 text-[20px] font-bold text-primary">{stateLabel}</p>
           <p className="text-[13px] text-text-secondary mt-0.5">{cfg.sub}</p>
 
           {/* Interactive State Preview Pills */}
@@ -293,12 +308,12 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             {voiceState === 'IDLE' ? (
               <>
                 <Mic className="w-4 h-4" />
-                <span>Start</span>
+                <span>{t(lang, 'voice.start')}</span>
               </>
             ) : (
               <>
                 <Square className="w-3.5 h-3.5" fill="currentColor" />
-                <span>Stop</span>
+                <span>{t(lang, 'voice.stop')}</span>
               </>
             )}
           </button>
@@ -316,7 +331,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             }`}
           >
             {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            <span>{muted ? 'Unmute' : 'Mute'}</span>
+            <span>{muted ? t(lang, 'voice.unmute') : t(lang, 'voice.mute')}</span>
           </button>
 
           <button
@@ -325,7 +340,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             className="h-10 px-3.5 rounded-[12px] border border-border bg-surface text-text-primary hover:border-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Replay</span>
+            <span>{t(lang, 'voice.replay')}</span>
           </button>
 
           <button
@@ -334,7 +349,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             className="h-10 px-3.5 rounded-[12px] border border-border bg-surface text-text-primary hover:border-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <FileText className="w-4 h-4" />
-            <span>{showTranscript ? 'Hide Transcript' : 'Transcript'}</span>
+            <span>{showTranscript ? t(lang, 'voice.hideTranscript') : t(lang, 'voice.transcript')}</span>
           </button>
 
           <button
@@ -343,7 +358,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             className="h-10 px-3.5 rounded-[12px] border border-border bg-background text-primary hover:bg-light-green text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <MessageSquare className="w-4 h-4" />
-            <span>Text Chat</span>
+            <span>{t(lang, 'voice.textChat')}</span>
           </button>
         </div>
 
@@ -369,15 +384,15 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
         {showTranscript && (
           <div className="unnati-card p-5 text-left space-y-3.5 animate-fade-up">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <span className="text-[12.5px] font-bold text-text-primary">Conversation Transcript</span>
+              <span className="text-[12.5px] font-bold text-text-primary">{t(lang, 'voice.convTranscript')}</span>
               <span className="text-[11.5px] font-semibold text-primary">
-                Language: {user.language}
+                {user.language}
               </span>
             </div>
             <div className="space-y-3 text-[14px]">
               <div className="flex items-start gap-2.5">
                 <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-background border border-border text-text-secondary shrink-0 mt-0.5">
-                  Student
+                  {t(lang, 'voice.student')}
                 </span>
                 <p className="text-text-primary font-medium">{studentLine}</p>
               </div>

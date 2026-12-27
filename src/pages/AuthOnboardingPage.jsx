@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Globe, School, Sparkles } from 'lucide-react';
 import { UnnatiLogo } from '../components/UnnatiLogo';
 import { BOARDS, STANDARDS, LANGUAGES } from '../data/unnatiData';
@@ -7,6 +7,14 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducat
   const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'onboarding'
   const [role, setRole] = useState('student'); // 'student' | 'educator' (frontend demo role selector)
   const [step, setStep] = useState(1);
+  const [formError, setFormError] = useState('');
+
+  // Keep mode synced with direct URL hash changes (#login <-> #register)
+  useEffect(() => {
+    setMode(initialMode);
+    setStep(1);
+    setFormError('');
+  }, [initialMode]);
 
   const [form, setForm] = useState({
     fullName: 'Aarav Kulkarni',
@@ -46,6 +54,11 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducat
 
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
+    if (!form.fullName.trim()) {
+      setFormError('Please enter your full name to continue.');
+      return;
+    }
+    setFormError('');
     setMode('onboarding');
     setStep(1);
   };
@@ -264,10 +277,16 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducat
                     type="text"
                     required
                     value={form.fullName}
-                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, fullName: e.target.value });
+                      if (formError) setFormError('');
+                    }}
                     className="unnati-input"
                     placeholder="e.g. Aarav Kulkarni"
                   />
+                  {formError && (
+                    <p className="text-[12px] font-semibold text-red-600 mt-1">{formError}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[13px] font-semibold text-text-primary mb-1.5">
@@ -374,8 +393,14 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducat
                       <input
                         className="unnati-input"
                         value={form.fullName}
-                        onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, fullName: e.target.value });
+                          if (formError) setFormError('');
+                        }}
                       />
+                      {formError && (
+                        <p className="text-[12px] font-semibold text-red-600 mt-1">{formError}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[13px] font-semibold mb-1.5">Email</label>
@@ -535,7 +560,14 @@ export function AuthOnboardingPage({ initialMode = 'login', onComplete, onEducat
                 {step < 5 ? (
                   <button
                     type="button"
-                    onClick={() => setStep(step + 1)}
+                    onClick={() => {
+                      if (step === 1 && !form.fullName.trim()) {
+                        setFormError('Please enter your full name to continue.');
+                        return;
+                      }
+                      setFormError('');
+                      setStep(step + 1);
+                    }}
                     className="unnati-btn-primary h-11 px-6"
                   >
                     <span>Next</span>

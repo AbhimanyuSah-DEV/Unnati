@@ -1,6 +1,6 @@
 // Realistic Maharashtra State Board (Balbharati) sample data for UNNATI
 // Textbook catalogue & verified chapter mappings live in ./catalogue.js
-import { OFFICIAL_CATALOGUE, CATALOGUE_BOARDS } from './catalogue';
+import { OFFICIAL_CATALOGUE, CATALOGUE_BOARDS } from './catalogue.js';
 
 export const LANGUAGES = [
   { code: 'English', native: 'English', short: 'EN' },

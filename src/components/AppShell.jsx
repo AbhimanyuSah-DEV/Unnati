@@ -19,14 +19,15 @@ import {
 import { UnnatiLogo } from './UnnatiLogo';
 import { StudyTimer } from './StudyTimer';
 import { LANGUAGES } from '../data/unnatiData';
+import { t } from '../i18n/translations';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'library', label: 'My Library', icon: BookOpen },
-  { id: 'tutor', label: 'AI Tutor', icon: Sparkles },
-  { id: 'flashcards', label: 'Flashcards', icon: Layers },
-  { id: 'progress', label: 'My Progress', icon: TrendingUp },
-  { id: 'planner', label: 'Study Planner', icon: CalendarCheck },
+  { id: 'dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+  { id: 'library', labelKey: 'nav.library', icon: BookOpen },
+  { id: 'tutor', labelKey: 'nav.tutor', icon: Sparkles },
+  { id: 'flashcards', labelKey: 'nav.flashcards', icon: Layers },
+  { id: 'progress', labelKey: 'nav.progress', icon: TrendingUp },
+  { id: 'planner', labelKey: 'nav.planner', icon: CalendarCheck },
 ];
 
 export function AppShell({
@@ -69,7 +70,7 @@ export function AppShell({
           <nav className="p-3.5 space-y-1" aria-label="Main navigation">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = route === item.id || (route === 'voice' && item.id === 'tutor');
+              const active = route === item.id;
               return (
                 <button
                   key={item.id}
@@ -82,7 +83,7 @@ export function AppShell({
                   }`}
                 >
                   <Icon className="w-[19px] h-[19px] shrink-0" strokeWidth={active ? 2.2 : 1.9} />
-                  <span>{item.label}</span>
+                  <span>{t(user.language, item.labelKey)}</span>
                   {item.id === 'tutor' && (
                     <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-soft text-amber-dark">
                       AI
@@ -102,7 +103,7 @@ export function AppShell({
               }`}
             >
               <Mic className="w-[19px] h-[19px] shrink-0" strokeWidth={route === 'voice' ? 2.2 : 1.9} />
-              <span>Voice Assistant</span>
+              <span>{t(user.language, 'nav.voice')}</span>
             </button>
           </nav>
         </div>
@@ -118,7 +119,7 @@ export function AppShell({
             }`}
           >
             <Settings className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            <span>Profile & Settings</span>
+            <span>{t(user.language, 'nav.profile')}</span>
           </button>
           <button
             type="button"
@@ -126,7 +127,7 @@ export function AppShell({
             className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium text-text-secondary hover:bg-background hover:text-text-primary transition-colors"
           >
             <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            <span>Help & Support</span>
+            <span>{t(user.language, 'nav.help')}</span>
           </button>
           <button
             type="button"
@@ -134,7 +135,7 @@ export function AppShell({
             className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[13.5px] font-medium text-text-secondary hover:bg-red-50 hover:text-red-700 transition-colors"
           >
             <LogOut className="w-[18px] h-[18px]" strokeWidth={1.9} />
-            <span>Logout</span>
+            <span>{t(user.language, 'nav.logout')}</span>
           </button>
         </div>
       </aside>
@@ -173,7 +174,7 @@ export function AppShell({
                       }`}
                     >
                       <Icon className="w-5 h-5" strokeWidth={1.9} />
-                      <span>{item.label}</span>
+                      <span>{t(user.language, item.labelKey)}</span>
                     </button>
                   );
                 })}
@@ -183,7 +184,7 @@ export function AppShell({
                   className="w-full flex items-center gap-3 px-3.5 h-11 rounded-[12px] text-[14px] font-semibold text-primary bg-light-green/50 mt-2"
                 >
                   <Mic className="w-5 h-5" />
-                  <span>Voice Assistant</span>
+                  <span>{t(user.language, 'nav.voice')}</span>
                 </button>
               </nav>
             </div>
@@ -194,7 +195,7 @@ export function AppShell({
                 className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[14px] text-text-secondary hover:bg-background"
               >
                 <Settings className="w-4 h-4" />
-                <span>Profile & Settings</span>
+                <span>{t(user.language, 'nav.profile')}</span>
               </button>
               <button
                 type="button"
@@ -202,7 +203,7 @@ export function AppShell({
                 className="w-full flex items-center gap-3 px-3.5 h-10 rounded-[12px] text-[14px] text-text-secondary hover:bg-red-50 hover:text-red-700"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <span>{t(user.language, 'nav.logout')}</span>
               </button>
             </div>
           </div>
@@ -223,24 +224,24 @@ export function AppShell({
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[18px] sm:text-[21px] font-bold text-text-primary truncate leading-tight">
+              <h1 className="text-[17px] sm:text-[20px] font-bold text-text-primary truncate leading-tight">
                 {headerTitle}
               </h1>
               {headerSubtitle && (
-                <p className="text-[12px] sm:text-[13px] text-text-secondary truncate">{headerSubtitle}</p>
+                <p className="hidden sm:block text-[12px] sm:text-[12.5px] text-text-secondary truncate">{headerSubtitle}</p>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {showSearch && (
-              <div className="hidden md:flex items-center relative w-56 lg:w-64">
+              <div className="hidden lg:flex items-center relative w-44 xl:w-56">
                 <Search className="w-4 h-4 text-text-secondary absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   value={searchValue}
                   onChange={(e) => onSearchChange?.(e.target.value)}
-                  placeholder="Search textbooks..."
+                  placeholder={t(user.language, 'search.placeholder')}
                   className="w-full h-9 pl-9 pr-3 rounded-[10px] border border-border bg-background text-[13px] focus:outline-none focus:border-primary focus:bg-white transition-colors"
                 />
               </div>
@@ -252,7 +253,7 @@ export function AppShell({
             </span>
 
             {/* Built-in Pomodoro Focus Timer */}
-            <StudyTimer onSessionComplete={onFocusComplete} />
+            <StudyTimer language={user.language} onSessionComplete={onFocusComplete} />
 
             {/* Language Selector */}
             <div className="relative flex items-center">
@@ -285,23 +286,23 @@ export function AppShell({
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-72 unnati-card p-3.5 z-50 animate-fade-up">
                   <div className="flex items-center justify-between pb-2 border-b border-border">
-                    <span className="text-[13px] font-bold text-text-primary">Notifications</span>
+                    <span className="text-[13px] font-bold text-text-primary">{t(user.language, 'notif.title')}</span>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
                       className="text-[11px] font-semibold text-primary"
                     >
-                      Close
+                      {t(user.language, 'notif.close')}
                     </button>
                   </div>
                   <div className="mt-2.5 space-y-2.5 text-[12.5px]">
                     <div className="p-2 rounded-lg bg-light-green/50">
-                      <p className="font-semibold text-text-primary">7-day streak! 🔥</p>
-                      <p className="text-text-secondary">You studied Science for 3 days straight.</p>
+                      <p className="font-semibold text-text-primary">{t(user.language, 'notif.streakTitle')}</p>
+                      <p className="text-text-secondary">{t(user.language, 'notif.streakBody')}</p>
                     </div>
                     <div className="p-2 rounded-lg bg-background">
-                      <p className="font-semibold text-text-primary">Study reminder</p>
-                      <p className="text-text-secondary">Complete Ch. 4 pages 28–31 today.</p>
+                      <p className="font-semibold text-text-primary">{t(user.language, 'notif.reminderTitle')}</p>
+                      <p className="text-text-secondary">{t(user.language, 'notif.reminderBody')}</p>
                     </div>
                   </div>
                 </div>
@@ -337,11 +338,11 @@ export function AppShell({
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 backdrop-blur-md border-t border-border flex items-center justify-around px-1"
       >
         {[
-          { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
-          { id: 'library', label: 'Library', icon: BookOpen },
-          { id: 'tutor', label: 'AI Tutor', icon: Sparkles },
-          { id: 'voice', label: 'Voice', icon: Mic },
-          { id: 'profile', label: 'Profile', icon: Settings },
+          { id: 'dashboard', labelKey: 'nav.home', icon: LayoutDashboard },
+          { id: 'library', labelKey: 'nav.libraryShort', icon: BookOpen },
+          { id: 'tutor', labelKey: 'nav.tutor', icon: Sparkles },
+          { id: 'voice', labelKey: 'nav.voice', icon: Mic },
+          { id: 'profile', labelKey: 'nav.profileShort', icon: Settings },
         ].map((item) => {
           const Icon = item.icon;
           const active = route === item.id;
@@ -355,7 +356,7 @@ export function AppShell({
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
-              <span>{item.label}</span>
+              <span>{t(user.language, item.labelKey)}</span>
             </button>
           );
         })}

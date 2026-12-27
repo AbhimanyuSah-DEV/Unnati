@@ -1,7 +1,14 @@
 // Client-side AI service calling our secure server-side proxy (/api/gemini).
+// Automatically detects Hinglish, Minglish, or mixed-language prompts and instructs
+// the AI to mirror the exact language mix, script, and friendly tone of the student!
 // ZERO API keys are ever read, stored, or sent from the browser!
 
-const DEFAULT_MODEL = (import.meta.env.VITE_AI_MODEL || 'gemini-3.5-flash-lite').trim();
+import { GEMINI_GUARDRAIL_POLICY } from './guardrails.js';
+
+const DEFAULT_MODEL = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AI_MODEL) ||
+  'gemini-3.5-flash-lite'
+).trim();
 
 export function isUsingServerProxy() {
   return true;
@@ -13,6 +20,76 @@ export function isGeminiConfigured() {
 
 export function getActiveModelName() {
   return DEFAULT_MODEL;
+}
+
+// Detect whether the student wrote/spoke in Hinglish, Minglish, or a mixed language
+export function detectLanguageMix(text = '', preferredLanguage = 'English') {
+  const raw = String(text || '').trim();
+  if (!raw) return { style: preferredLanguage, isMixed: false };
+
+  const hasDevanagari = /[\u0900-\u097F]/.test(raw);
+  const hasLatin = /[A-Za-z]{2,}/.test(raw);
+
+  // Mixed script (e.g., "Resistance म्हणजे काय?" or "Force क्या होता है?")
+  if (hasDevanagari && hasLatin) {
+    return {
+      style: preferredLanguage === 'Marathi' ? 'mixed-mr-en' : 'mixed-hi-en',
+      isMixed: true,
+    };
+  }
+
+  // Roman-script Marathi markers (Minglish) vs Roman-script Hindi markers (Hinglish)
+  // Score both instead of first-match so shared words like "hota"/"nahi" never misclassify Hinglish as Minglish.
+  const lower = raw.toLowerCase();
+  const minglishMarkers =
+    /\b(mhanje|kay|kasa|kashi|kase|mala|tula|ahe|aahe|nakki|samajla|sang|sanga|soppa|sopya|bhashet|kuthla|karaycha|zala|hoti|pan|aani|tar|mag|bhava|tai|madhe|baddal|krupaya|tumcha|majha)\b/gi;
+  const hinglishMarkers =
+    /\b(kya|kaise|kaisa|kaisi|hai|hain|hota|hote|nahin|mujhe|mera|meri|mere|tum|tera|samjhao|samajh|batao|bata|bhai|bhaiya|yaar|dost|bahut|thoda|wala|wali|wale|mein|me|aur|lekin|kyunki|matlab|jaise|ise|iska|uski|ye|yeh|wo|woh|karo|karen|karna|chahiye|aasan|kyu|kyun|abhi)\b/gi;
+
+  if (hasLatin) {
+    const mrHits = (lower.match(minglishMarkers) || []).length;
+    const hiHits = (lower.match(hinglishMarkers) || []).length;
+    if (mrHits > 0 || hiHits > 0) {
+      if (mrHits > hiHits) return { style: 'minglish', isMixed: true };
+      if (hiHits > mrHits) return { style: 'hinglish', isMixed: true };
+      return {
+        style: preferredLanguage === 'Marathi' ? 'minglish' : 'hinglish',
+        isMixed: true,
+      };
+    }
+  }
+
+  if (hasDevanagari) {
+    return {
+      style: preferredLanguage === 'Marathi' ? 'Marathi' : 'Hindi',
+      isMixed: false,
+    };
+  }
+
+  return { style: preferredLanguage, isMixed: false };
+}
+
+function buildLanguageRule(detected, preferredLanguage) {
+  switch (detected.style) {
+    case 'hinglish':
+      return 'CRITICAL LANGUAGE MIRRORING: The student is speaking in Hinglish (Hindi written in Roman/English letters mixed with English). Reply naturally in the EXACT same warm Hinglish style — mixing simple Roman-script Hindi and English words (e.g., "Bilkul! Simple words me dekhte hain...", "iska matlab hai..."). Do NOT reply in pure English or pure Devanagari.';
+    case 'minglish':
+      return 'CRITICAL LANGUAGE MIRRORING: The student is speaking in Minglish (Marathi written in Roman/English letters mixed with English). Reply naturally in the EXACT same warm Minglish style — mixing simple Roman-script Marathi and English words (e.g., "Nakki! Sopya bhashet samjuya...", "yacha artha asa ki..."). Do NOT reply in pure English or pure Devanagari.';
+    case 'mixed-hi-en':
+      return 'CRITICAL LANGUAGE MIRRORING: The student mixed Hindi (Devanagari) and English in the same sentence. Mirror the exact same natural mix — write explanations in simple Hindi (Devanagari) while keeping textbook/technical English terms as English words (like "resistance", "current", "force").';
+    case 'mixed-mr-en':
+      return 'CRITICAL LANGUAGE MIRRORING: The student mixed Marathi (Devanagari) and English in the same sentence. Mirror the exact same natural mix — write explanations in simple Marathi (Devanagari) while keeping textbook/technical English terms as English words (like "resistance", "current", "force").';
+    case 'Marathi':
+      return 'CRITICAL: Write EVERY word of "heading", "text", and all "bullets" strictly in natural Marathi using Devanagari script (you may keep standard scientific symbols/units).';
+    case 'Hindi':
+      return 'CRITICAL: Write EVERY word of "heading", "text", and all "bullets" strictly in natural Hindi using Devanagari script (you may keep standard scientific symbols/units).';
+    default:
+      return preferredLanguage === 'Marathi'
+        ? 'Write in simple, friendly Marathi (Devanagari). If the student writes in a mix of languages, mirror their exact mix.'
+        : preferredLanguage === 'Hindi'
+        ? 'Write in simple, friendly Hindi (Devanagari). If the student writes in a mix of languages, mirror their exact mix.'
+        : 'Write clearly in simple, friendly English. If the student mixes languages, mirror their exact language mix.';
+  }
 }
 
 async function postToProxy(payload, signal) {
@@ -48,7 +125,6 @@ export async function callGeminiTutor({
   standard = 'Class 8',
   chapterTitle = '',
   printedPage = null,
-  pdfPage = null,
   selectedQuote = '',
   retrievedPassages = [],
   ragMode = 'page',
@@ -64,12 +140,9 @@ export async function callGeminiTutor({
       doubt: 'Answer step-by-step clearly and warmly.',
     }[mode] || 'Answer clearly and concisely.';
 
-  const languageRule =
-    language === 'Marathi'
-      ? 'CRITICAL: Write EVERY word of "heading", "text", and all "bullets" strictly in natural Marathi using Devanagari script (do NOT reply in English).'
-      : language === 'Hindi'
-      ? 'CRITICAL: Write EVERY word of "heading", "text", and all "bullets" strictly in natural Hindi using Devanagari script (do NOT reply in English).'
-      : 'Write clearly in simple, friendly English.';
+  // Detect mixed language / Hinglish / Minglish directly from what the student typed/spoke
+  const detected = detectLanguageMix(prompt || selectedQuote, language);
+  const languageRule = buildLanguageRule(detected, language);
 
   const hasPassages = Array.isArray(retrievedPassages) && retrievedPassages.length > 0;
   const contextBlock = hasPassages
@@ -89,6 +162,7 @@ export async function callGeminiTutor({
   const systemInstruction = [
     `You are UNNATI, a friendly AI tutor for Indian school students (${standard}, ${subject}).`,
     chapterTitle ? `Current chapter: ${chapterTitle}.` : '',
+    GEMINI_GUARDRAIL_POLICY,
     languageRule,
     groundingRule,
     `If the student asks for another example or follow-up, give a fresh, DIFFERENT example instead of repeating earlier ones.`,
@@ -133,7 +207,7 @@ export async function callGeminiTutor({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
         generationConfig: {
-          temperature: 0.45,
+          temperature: 0.5,
           responseMimeType: 'application/json',
         },
       },

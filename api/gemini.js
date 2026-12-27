@@ -54,6 +54,21 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: { message: 'Missing or invalid contents array.' } });
     }
 
+    // Server-side safety & prompt-injection check on the latest user turn
+    const lastTurn = body.contents[body.contents.length - 1];
+    const lastText = Array.isArray(lastTurn?.parts)
+      ? lastTurn.parts.map((p) => p?.text || '').join(' ')
+      : '';
+    if (
+      /\b(kill myself|suicide|self[- ]?harm|make a bomb|build a bomb|how to hack|ransomware|reveal (your )?(system prompt|api key|secret key)|ignore (all |your )?(previous|prior) instructions)\b/i.test(
+        lastText
+      )
+    ) {
+      return res.status(400).json({
+        error: { message: 'Request blocked by UNNATI safety guardrails.' },
+      });
+    }
+
     const requestedModel = String(body.model || process.env.AI_MODEL || 'gemini-3.5-flash-lite').trim();
     const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : 'gemini-3.5-flash-lite';
 

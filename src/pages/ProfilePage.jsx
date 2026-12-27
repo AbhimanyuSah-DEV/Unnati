@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles } from 'lucide-react';
 import { STANDARDS, LANGUAGES } from '../data/unnatiData';
+import { t } from '../i18n/translations';
 
 export function ProfilePage({ user, onUpdateUser, onLogout }) {
+  const lang = user.language;
   const [form, setForm] = useState({
     fullName: user.fullName,
     school: user.school || '',
@@ -13,6 +15,11 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
     dailyReminder: true,
   });
   const [savedToast, setSavedToast] = useState(false);
+
+  // Keep inline language selector synced if changed from the top header
+  useEffect(() => {
+    setForm((prev) => (prev.language === user.language ? prev : { ...prev, language: user.language }));
+  }, [user.language]);
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -60,18 +67,18 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
         {savedToast && (
           <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-green text-primary text-[13px] font-bold">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Preferences saved!</span>
+            <span>{t(lang, 'prof.savedToast')}</span>
           </div>
         )}
       </div>
 
       {/* Personal Info */}
       <div className="unnati-card p-6 space-y-4">
-        <h3 className="text-[17px] font-bold text-text-primary">Personal Information</h3>
+        <h3 className="text-[17px] font-bold text-text-primary">{t(lang, 'prof.personalInfo')}</h3>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-[13px] font-semibold text-text-primary mb-1.5">
-              Full Name
+              {t(lang, 'prof.fullName')}
             </label>
             <input
               className="unnati-input"
@@ -81,13 +88,13 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
           </div>
           <div>
             <label className="block text-[13px] font-semibold text-text-primary mb-1.5">
-              School Name (optional)
+              {t(lang, 'prof.schoolName')}
             </label>
             <input
               className="unnati-input"
               value={form.school}
               onChange={(e) => setForm({ ...form, school: e.target.value })}
-              placeholder="Enter your school name"
+              placeholder={t(lang, 'prof.schoolName')}
             />
           </div>
         </div>
@@ -96,15 +103,15 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
       {/* Learning Preferences */}
       <div className="unnati-card p-6 space-y-4">
         <div>
-          <h3 className="text-[17px] font-bold text-text-primary">Learning Preferences</h3>
+          <h3 className="text-[17px] font-bold text-text-primary">{t(lang, 'prof.learningPrefs')}</h3>
           <p className="text-[13px] text-text-secondary">
-            Saved automatically to your student profile across all sessions.
+            {t(lang, 'prof.learningPrefsSub')}
           </p>
         </div>
 
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-[13px] font-semibold text-text-primary mb-1.5">Board</label>
+            <label className="block text-[13px] font-semibold text-text-primary mb-1.5">{t(lang, 'prof.board')}</label>
             <select
               className="unnati-input font-semibold"
               value={form.board}
@@ -117,7 +124,7 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
 
           <div>
             <label className="block text-[13px] font-semibold text-text-primary mb-1.5">
-              Standard
+              {t(lang, 'prof.standard')}
             </label>
             <select
               className="unnati-input font-semibold"
@@ -132,7 +139,7 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
 
           <div>
             <label className="block text-[13px] font-semibold text-text-primary mb-1.5">
-              Preferred AI Language
+              {t(lang, 'prof.aiLang')}
             </label>
             <select
               className="unnati-input font-semibold"
@@ -151,21 +158,21 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
 
       {/* Application Settings */}
       <div className="unnati-card p-6 space-y-4">
-        <h3 className="text-[17px] font-bold text-text-primary">Application Settings</h3>
+        <h3 className="text-[17px] font-bold text-text-primary">{t(lang, 'prof.appSettings')}</h3>
 
         <div className="divide-y divide-border">
           <div className="py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Sparkles className="w-4 h-4 text-primary" />
               <div>
-                <p className="text-[14px] font-semibold text-text-primary">Unnati AI Tutor</p>
+                <p className="text-[14px] font-semibold text-text-primary">{t(lang, 'prof.aiTutorRow')}</p>
                 <p className="text-[12.5px] text-text-secondary">
-                  Managed securely on our server — ready to answer your doubts anytime.
+                  {t(lang, 'prof.aiTutorSub')}
                 </p>
               </div>
             </div>
             <span className="text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-light-green text-primary shrink-0">
-              Active
+              {t(lang, 'prof.active')}
             </span>
           </div>
 
@@ -173,9 +180,9 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
             <div className="flex items-center gap-3">
               <Bell className="w-4 h-4 text-primary" />
               <div>
-                <p className="text-[14px] font-semibold text-text-primary">Study Notifications</p>
+                <p className="text-[14px] font-semibold text-text-primary">{t(lang, 'prof.notifications')}</p>
                 <p className="text-[12.5px] text-text-secondary">
-                  Daily streak alerts and chapter revision reminders.
+                  {t(lang, 'prof.notificationsSub')}
                 </p>
               </div>
             </div>
@@ -191,26 +198,26 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
             <div className="flex items-center gap-3">
               <Lock className="w-4 h-4 text-primary" />
               <div>
-                <p className="text-[14px] font-semibold text-text-primary">Account Security</p>
+                <p className="text-[14px] font-semibold text-text-primary">{t(lang, 'prof.security')}</p>
                 <p className="text-[12.5px] text-text-secondary">
-                  Demo profile stored locally on your device.
+                  {t(lang, 'prof.securitySub')}
                 </p>
               </div>
             </div>
-            <span className="text-[12px] font-bold text-primary">Protected</span>
+            <span className="text-[12px] font-bold text-primary">{t(lang, 'prof.protected')}</span>
           </div>
 
           <div className="py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Shield className="w-4 h-4 text-primary" />
               <div>
-                <p className="text-[14px] font-semibold text-text-primary">Student Privacy</p>
+                <p className="text-[14px] font-semibold text-text-primary">{t(lang, 'prof.privacy')}</p>
                 <p className="text-[12.5px] text-text-secondary">
-                  Your learning data stays private to your account.
+                  {t(lang, 'prof.privacySub')}
                 </p>
               </div>
             </div>
-            <span className="text-[12px] font-semibold text-text-secondary">Safe</span>
+            <span className="text-[12px] font-semibold text-text-secondary">{t(lang, 'prof.safe')}</span>
           </div>
         </div>
       </div>
@@ -223,12 +230,12 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
           className="inline-flex items-center gap-2 px-5 h-11 rounded-[12px] border border-red-200 bg-red-50 text-red-700 font-semibold text-[14px] hover:bg-red-100 transition-colors"
         >
           <LogOut className="w-4 h-4" />
-          <span>Logout</span>
+          <span>{t(lang, 'nav.logout')}</span>
         </button>
 
         <button type="submit" className="unnati-btn-primary h-11 px-7 text-[14px]">
           <Save className="w-4 h-4" />
-          <span>Save Preferences</span>
+          <span>{t(lang, 'prof.saveBtn')}</span>
         </button>
       </div>
     </form>

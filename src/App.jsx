@@ -54,9 +54,11 @@ import {
   saveChapterMetadata,
   getStorageDiagnostics,
   listReadingEvents,
+  listAllReadingPositions,
 } from './services/indexedDbService';
 import { computeLearningMetrics } from './services/metricsService';
 import { stopSpeaking } from './services/voiceService';
+import { t } from './i18n/translations';
 
 import { DEFAULT_EDUCATOR } from './data/mock/educators';
 import {
@@ -210,6 +212,28 @@ export default function App() {
             return { ...meta, pdfUrl: url, isCustom: true };
           });
         setCustomBooks(hydrated);
+        // Hydrate Resume Reading positions from IndexedDB so progress survives localStorage clears
+        const savedPositions = await listAllReadingPositions();
+        if (savedPositions.length > 0) {
+          setReadingProgress((prev) => {
+            const next = { ...prev };
+            for (const pos of savedPositions) {
+              const cur = next[pos.textbookId];
+              if (!cur || (pos.updatedAt || 0) >= (cur.updatedAt || 0)) {
+                next[pos.textbookId] = {
+                  page: pos.pdfPage,
+                  totalPages: pos.totalPages || cur?.totalPages || 100,
+                  progress: Math.max(
+                    5,
+                    Math.min(100, Math.round((pos.pdfPage / Math.max(1, pos.totalPages || cur?.totalPages || 100)) * 100))
+                  ),
+                  updatedAt: pos.updatedAt,
+                };
+              }
+            }
+            return next;
+          });
+        }
         const diag = await getStorageDiagnostics();
         setStorageInfo(diag);
       } catch (err) {
@@ -407,6 +431,8 @@ export default function App() {
         <EducatorLayout
           section={`educator-${educatorSub}`}
           educator={DEFAULT_EDUCATOR}
+          language={user.language}
+          onLanguageChange={handleLanguageChange}
           onNavigate={(id) => goEducator(id.replace('educator-', ''), null)}
           onSwitchToStudent={() => navigate('dashboard')}
           onLogout={() => navigate('landing')}
@@ -474,46 +500,47 @@ export default function App() {
     );
   }
 
-  // Header metadata per authenticated screen
+  // Header metadata per authenticated screen (fully translated!)
+  const lang = user.language;
   const headerMeta = {
     dashboard: {
-      title: `Good Morning, ${user.firstName}!`,
-      subtitle: 'Ready to continue your learning journey?',
+      title: t(lang, 'hdr.dashboard.title', { name: user.firstName }),
+      subtitle: t(lang, 'hdr.dashboard.sub'),
       showSearch: false,
     },
     library: {
-      title: 'My Learning Library',
-      subtitle: 'Explore your textbooks and start learning.',
+      title: t(lang, 'hdr.library.title'),
+      subtitle: t(lang, 'hdr.library.sub'),
       showSearch: true,
     },
     tutor: {
-      title: 'Unnati AI Tutor',
-      subtitle: 'Ask doubts, explore stories, and revise faster.',
+      title: t(lang, 'hdr.tutor.title'),
+      subtitle: t(lang, 'hdr.tutor.sub'),
       showSearch: false,
     },
     voice: {
-      title: 'Voice Assistant',
-      subtitle: 'Speak your doubts and listen to explanations.',
+      title: t(lang, 'hdr.voice.title'),
+      subtitle: t(lang, 'hdr.voice.sub'),
       showSearch: false,
     },
     flashcards: {
-      title: 'Revision Flashcards',
-      subtitle: 'Flip, practice, and master key concepts with spaced repetition.',
+      title: t(lang, 'hdr.flashcards.title'),
+      subtitle: t(lang, 'hdr.flashcards.sub'),
       showSearch: false,
     },
     progress: {
-      title: 'My Progress & Quizzes',
-      subtitle: 'Track mastery, take chapter quizzes, and monitor your streak.',
+      title: t(lang, 'hdr.progress.title'),
+      subtitle: t(lang, 'hdr.progress.sub'),
       showSearch: false,
     },
     planner: {
-      title: 'Study Planner',
-      subtitle: 'Organise today’s reading and revision goals.',
+      title: t(lang, 'hdr.planner.title'),
+      subtitle: t(lang, 'hdr.planner.sub'),
       showSearch: false,
     },
     profile: {
-      title: 'Profile & Settings',
-      subtitle: 'Manage your saved board, standard, and AI language.',
+      title: t(lang, 'hdr.profile.title'),
+      subtitle: t(lang, 'hdr.profile.sub'),
       showSearch: false,
     },
   };
@@ -591,6 +618,7 @@ export default function App() {
       {route === 'progress' && (
         <Suspense fallback={<RouteLoader />}>
           <ProgressPage
+            language={user.language}
             quizStats={quizStats}
             metrics={metrics}
             readingProgress={readingProgress}
@@ -600,6 +628,7 @@ export default function App() {
       )}
       {route === 'planner' && (
         <PlannerPage
+          language={user.language}
           tasks={tasks}
           onToggleTask={handleToggleTask}
           onAddTask={handleAddTask}

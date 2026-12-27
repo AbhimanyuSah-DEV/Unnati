@@ -17,6 +17,7 @@ import {
   OFFICIAL_CATALOGUE,
   getVerificationBadge,
 } from '../data/catalogue';
+import { t } from '../i18n/translations';
 
 const SUBJECT_TABS = ['All', 'Science', 'Mathematics', 'English'];
 
@@ -37,6 +38,7 @@ export function LibraryPage({
   const [localSearch, setLocalSearch] = useState(globalSearch);
   const fileInputRef = useRef(null);
 
+  const lang = user.language;
   const allBooks = useMemo(() => [...customBooks, ...OFFICIAL_CATALOGUE], [customBooks]);
   const query = (localSearch || globalSearch).trim().toLowerCase();
 
@@ -107,7 +109,7 @@ export function LibraryPage({
           </div>
           <div>
             <p className="text-[11.5px] font-bold uppercase tracking-wider text-primary">
-              Your Textbooks
+              {t(lang, 'lib.yourTextbooks')}
             </p>
             <p className="text-[15px] font-bold text-text-primary">
               {user.board} • {user.standard}
@@ -119,7 +121,8 @@ export function LibraryPage({
           {storageInfo?.importedCount > 0 && (
             <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-light-blue text-[#1E4E8C] text-[11.5px] font-bold">
               <span>
-                {storageInfo.importedCount} {storageInfo.importedCount === 1 ? 'Added Book' : 'Added Books'}
+                {storageInfo.importedCount}{' '}
+                {storageInfo.importedCount === 1 ? t(lang, 'lib.addedBook') : t(lang, 'lib.addedBooks')}
               </span>
             </span>
           )}
@@ -136,7 +139,7 @@ export function LibraryPage({
             className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-primary text-white text-[12.5px] font-bold hover:bg-primary-hover transition-colors"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Add a PDF</span>
+            <span>{t(lang, 'lib.addPdf')}</span>
           </button>
           <a
             href="https://ebooks.ebalbharati.in/"
@@ -164,7 +167,7 @@ export function LibraryPage({
         {/* Board Selector */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] font-bold uppercase tracking-wider text-text-secondary mr-1">
-            Board:
+            {t(lang, 'lib.board')}
           </span>
           <button
             type="button"
@@ -175,7 +178,7 @@ export function LibraryPage({
                 : 'bg-surface border border-border text-text-secondary hover:text-primary'
             }`}
           >
-            All Boards
+            {t(lang, 'lib.allBoards')}
           </button>
           {CATALOGUE_BOARDS.map((b) => (
             <button
@@ -209,7 +212,7 @@ export function LibraryPage({
                       : 'bg-surface border border-border text-text-secondary hover:text-primary hover:border-primary/40'
                   }`}
                 >
-                  {tab === 'All' ? 'All Subjects' : tab}
+                  {tab === 'All' ? t(lang, 'lib.allSubjects') : t(lang, `subj.${tab}`)}
                 </button>
               );
             })}
@@ -217,13 +220,13 @@ export function LibraryPage({
 
           {/* Mobile Search & Medium Filter (desktop already has search in top header) */}
           <div className="flex items-center gap-2.5">
-            <div className="relative flex-1 md:hidden">
+            <div className="relative flex-1 lg:hidden">
               <Search className="w-4 h-4 text-text-secondary absolute left-3 top-3 pointer-events-none" />
               <input
                 type="text"
                 value={localSearch}
                 onChange={(e) => setLocalSearch(e.target.value)}
-                placeholder="Search textbooks..."
+                placeholder={t(lang, 'search.placeholder')}
                 className="unnati-input pl-9 h-10 text-[13px]"
               />
             </div>
@@ -233,7 +236,7 @@ export function LibraryPage({
               onChange={(e) => setMediumFilter(e.target.value)}
               className="h-10 py-0 leading-10 px-3 rounded-[12px] border border-border bg-surface text-[13px] font-semibold text-text-primary focus:outline-none focus:border-primary"
             >
-              <option value="All">All Mediums</option>
+              <option value="All">{t(lang, 'lib.allMediums')}</option>
               <option value="English">English</option>
               <option value="Marathi">Marathi</option>
             </select>
@@ -246,7 +249,7 @@ export function LibraryPage({
         <section>
           <h2 className="text-[16px] font-bold text-text-primary mb-3 inline-flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-primary" />
-            <span>Ready to Read Offline ({verifiedLocalBooks.length})</span>
+            <span>{t(lang, 'lib.readyOffline', { count: verifiedLocalBooks.length })}</span>
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {verifiedLocalBooks.map((book) => {
@@ -297,7 +300,7 @@ export function LibraryPage({
       {/* Full Catalogue Grid */}
       <section>
         <h2 className="text-[16px] font-bold text-text-primary mb-3">
-          Available Textbooks ({filteredBooks.length})
+          {t(lang, 'lib.availableTextbooks', { count: filteredBooks.length })}
         </h2>
 
         {filteredBooks.length === 0 ? (
@@ -305,9 +308,9 @@ export function LibraryPage({
             <div className="w-14 h-14 rounded-2xl bg-light-green text-primary flex items-center justify-center mx-auto mb-3">
               <BookOpen className="w-7 h-7" />
             </div>
-            <h3 className="text-[18px] font-bold text-text-primary">No textbooks match these filters</h3>
+            <h3 className="text-[18px] font-bold text-text-primary">{t(lang, 'lib.noMatchTitle')}</h3>
             <p className="text-[14px] text-text-secondary mt-1 max-w-sm mx-auto">
-              Try resetting your filters or add a downloaded PDF from your device.
+              {t(lang, 'lib.noMatchSub')}
             </p>
             <button
               type="button"
@@ -320,7 +323,7 @@ export function LibraryPage({
               className="unnati-btn-secondary mt-5 h-10 px-5 text-[13.5px]"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Reset Filters</span>
+              <span>{t(lang, 'lib.resetFilters')}</span>
             </button>
           </div>
         ) : (
@@ -366,7 +369,7 @@ export function LibraryPage({
                         </span>
                         {book.pdfPageCount && (
                           <span className="text-[10.5px] font-semibold text-text-secondary tabular-nums">
-                            {book.pdfPageCount} pages
+                            {t(lang, 'lib.pages', { count: book.pdfPageCount })}
                           </span>
                         )}
                         {!book.pdfPageCount && book.chaptersCount && (
@@ -386,7 +389,7 @@ export function LibraryPage({
                         className="unnati-btn-primary flex-1 h-10 text-[13px]"
                       >
                         <BookOpen className="w-4 h-4" />
-                        <span>Open Textbook</span>
+                        <span>{t(lang, 'lib.openTextbook')}</span>
                       </button>
                     ) : (
                       <a
@@ -395,7 +398,7 @@ export function LibraryPage({
                         rel="noopener noreferrer"
                         className="unnati-btn-secondary flex-1 h-10 text-[13px]"
                       >
-                        <span>Download Book</span>
+                        <span>{t(lang, 'lib.downloadBook')}</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}

@@ -51,51 +51,63 @@ export function StudyTimer({ onSessionComplete }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Toggle focus study timer"
-        className={`h-9 px-2.5 sm:px-3 rounded-[10px] border text-[12.5px] font-bold inline-flex items-center gap-1.5 tabular-nums transition-colors ${
+        aria-label="Start a study session timer"
+        className={`h-9 px-2.5 sm:px-3.5 rounded-[10px] border text-[12.5px] font-bold inline-flex items-center gap-1.5 tabular-nums transition-colors whitespace-nowrap ${
           running
             ? 'bg-light-green border-primary/40 text-primary'
-            : 'bg-surface border-border text-text-secondary hover:text-primary hover:border-primary/40'
+            : 'bg-surface border-primary/25 text-primary hover:bg-light-green/60 hover:border-primary/50'
         }`}
       >
-        <Timer className="w-4 h-4 text-primary" />
-        <span className="hidden sm:inline">
+        <Timer className="w-4 h-4 text-primary shrink-0" />
+        <span className="hidden md:inline font-semibold">
+          {running ? 'Studying' : 'Start Study'}
+        </span>
+        <span className="hidden md:inline opacity-40">•</span>
+        <span>
           {mins}:{secs}
         </span>
       </button>
 
       {open && (
         <div className="absolute right-0 mt-2 w-72 unnati-card p-4 z-50 animate-fade-up space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[13.5px] font-bold text-text-primary">Focus Timer</span>
-            <div className="inline-flex p-0.5 rounded-lg bg-background border border-border text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => switchMode('focus')}
-                className={`px-2 py-0.5 rounded-md ${
-                  mode === 'focus' ? 'bg-primary text-white' : 'text-text-secondary'
-                }`}
-              >
-                25m
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('break')}
-                className={`px-2 py-0.5 rounded-md ${
-                  mode === 'break' ? 'bg-primary text-white' : 'text-text-secondary'
-                }`}
-              >
-                5m
-              </button>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[13.5px] font-bold text-text-primary leading-tight">
+                {running ? 'Great focus! Keep going' : "Let's start a study session!"}
+              </p>
+              <p className="text-[11.5px] text-text-secondary mt-0.5">
+                Pick a subject and stay distraction-free.
+              </p>
             </div>
           </div>
 
-          <div className="text-center py-2">
+          <div className="flex p-0.5 rounded-[10px] bg-background border border-border text-[11.5px] font-bold">
+            <button
+              type="button"
+              onClick={() => switchMode('focus')}
+              className={`flex-1 py-1 rounded-[8px] transition-colors ${
+                mode === 'focus' ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-primary'
+              }`}
+            >
+              25m Study
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('break')}
+              className={`flex-1 py-1 rounded-[8px] transition-colors ${
+                mode === 'break' ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-primary'
+              }`}
+            >
+              5m Break
+            </button>
+          </div>
+
+          <div className="text-center py-1.5">
             <p className="text-[36px] font-extrabold text-primary tabular-nums leading-none">
               {mins}:{secs}
             </p>
-            <p className="text-[11.5px] text-text-secondary mt-1 font-medium">
-              {mode === 'focus' ? `Deep focus • ${subject}` : 'Short stretch break'}
+            <p className="text-[12px] text-text-secondary mt-1.5 font-medium">
+              {mode === 'focus' ? `Studying ${subject} — you’ve got this!` : 'Take a quick stretch and sip water.'}
             </p>
           </div>
 
@@ -129,7 +141,7 @@ export function StudyTimer({ onSessionComplete }) {
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> Start
+                  <Play className="w-3.5 h-3.5" /> Start Session
                 </>
               )}
             </button>

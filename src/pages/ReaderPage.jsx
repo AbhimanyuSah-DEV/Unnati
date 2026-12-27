@@ -234,7 +234,7 @@ export function ReaderPage({
           topK: 4,
           preferPdfPage: page,
           onProgress: ({ done, total, ready }) => {
-            setIndexStatus(ready ? `Indexed ${total}p` : `Indexing ${done}/${total}...`);
+            setIndexStatus(ready ? 'Ready ✓' : `Reading ${done}/${total}...`);
           },
         });
         retrievedPassages = result.passages || [];
@@ -392,7 +392,7 @@ export function ReaderPage({
               <h2 className="text-[15.5px] font-bold text-text-primary">AI Learning Companion</h2>
             </div>
             <p className="text-[12px] text-text-secondary">
-              {geminiLive ? 'Connected to live Gemini AI' : 'Smart offline tutor • Add API key in Profile'}
+              Ask anything about your textbook!
             </p>
           </div>
           <button
@@ -419,7 +419,7 @@ export function ReaderPage({
           )}
         </div>
 
-        {/* Mode A (This Page) vs Mode B (Whole-Book RAG) Toggle */}
+        {/* Mode A (This Page) vs Mode B (Whole Book) Toggle */}
         {book.pdfUrl && (
           <div className="flex items-center justify-between gap-1.5">
             <div className="inline-flex p-0.5 rounded-[10px] bg-background border border-border flex-1">
@@ -439,7 +439,7 @@ export function ReaderPage({
                   ragMode === 'rag' ? 'bg-primary text-white' : 'text-text-secondary hover:text-primary'
                 }`}
               >
-                Whole Book RAG
+                Whole Book
               </button>
             </div>
             {indexStatus && (
@@ -728,11 +728,6 @@ export function ReaderPage({
             <div>
               <div className="flex items-center justify-between mb-2.5">
                 <h2 className="text-[14px] font-bold text-text-primary">Contents</h2>
-                {book.printedPageOffset > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-light-green text-primary">
-                    +{book.printedPageOffset} offset
-                  </span>
-                )}
               </div>
               {book.chapters.length === 0 ? (
                 <p className="text-[12px] text-text-secondary px-1">
@@ -762,7 +757,7 @@ export function ReaderPage({
                           </span>
                           {ch.printedStart && (
                             <span className="text-[10.5px] opacity-75 tabular-nums font-semibold">
-                              p{ch.printedStart}–{ch.printedEnd} (PDF {ch.pdfStart})
+                              Pages {ch.printedStart}–{ch.printedEnd}
                             </span>
                           )}
                         </button>

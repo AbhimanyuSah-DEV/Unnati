@@ -130,7 +130,7 @@ export function ProgressPage({ quizStats, metrics, readingProgress = {}, onQuizC
               className="unnati-btn-secondary h-10 px-4 text-[13px]"
             >
               <Download className="w-4 h-4" />
-              <span>Export JSON</span>
+              <span>Download Report</span>
             </button>
             <button
               type="button"

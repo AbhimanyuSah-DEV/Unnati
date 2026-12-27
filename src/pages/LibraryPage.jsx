@@ -10,7 +10,6 @@ import {
   Upload,
   Trash2,
   ShieldCheck,
-  Database,
 } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
 import {
@@ -59,7 +58,7 @@ export function LibraryPage({
       medium: 'English',
       subject: subjectGuess,
       title: cleanTitle || 'Imported Textbook',
-      subtitle: `${cleanTitle} — Saved in browser IndexedDB`,
+      subtitle: `${cleanTitle} — Saved in your library`,
       edition: 'Student Imported PDF',
       publisher: 'Local Import',
       sourceUrl: null,
@@ -100,7 +99,7 @@ export function LibraryPage({
 
   return (
     <div className="space-y-6 animate-fade-up">
-      {/* Educational Context + Persistent Import Banner */}
+      {/* Educational Context + Add Book Banner */}
       <div className="unnati-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-light-green/60 to-white">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
@@ -108,22 +107,19 @@ export function LibraryPage({
           </div>
           <div>
             <p className="text-[11.5px] font-bold uppercase tracking-wider text-primary">
-              Official Textbook Catalogue
+              Your Textbooks
             </p>
             <p className="text-[15px] font-bold text-text-primary">
-              {user.board} | {user.standard} <span className="text-text-secondary font-medium">• + CBSE / NCERT</span>
+              {user.board} • {user.standard}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {storageInfo?.available && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-background border border-border text-[11.5px] font-semibold text-text-secondary">
-              <Database className="w-3.5 h-3.5 text-primary" />
+          {storageInfo?.importedCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-light-blue text-[#1E4E8C] text-[11.5px] font-bold">
               <span>
-                {storageInfo.importedCount > 0
-                  ? `${storageInfo.importedCount} saved in IndexedDB`
-                  : 'IndexedDB Ready'}
+                {storageInfo.importedCount} {storageInfo.importedCount === 1 ? 'Added Book' : 'Added Books'}
               </span>
             </span>
           )}
@@ -137,10 +133,10 @@ export function LibraryPage({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-primary text-white text-[12.5px] font-bold hover:bg-primary-hover transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-primary text-white text-[12.5px] font-bold hover:bg-primary-hover transition-colors"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Import Textbook PDF</span>
+            <span>Add a PDF</span>
           </button>
           <a
             href="https://ebooks.ebalbharati.in/"
@@ -148,7 +144,7 @@ export function LibraryPage({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-surface border border-primary/30 text-primary text-[12px] font-bold hover:bg-light-green transition-colors"
           >
-            <span>eBalbharati</span>
+            <span>Balbharati</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
           <a
@@ -219,15 +215,15 @@ export function LibraryPage({
             })}
           </div>
 
-          {/* Search & Medium Filter */}
+          {/* Mobile Search & Medium Filter (desktop already has search in top header) */}
           <div className="flex items-center gap-2.5">
-            <div className="relative flex-1 sm:w-56">
+            <div className="relative flex-1 md:hidden">
               <Search className="w-4 h-4 text-text-secondary absolute left-3 top-3 pointer-events-none" />
               <input
                 type="text"
                 value={localSearch}
                 onChange={(e) => setLocalSearch(e.target.value)}
-                placeholder="Search title, board..."
+                placeholder="Search textbooks..."
                 className="unnati-input pl-9 h-10 text-[13px]"
               />
             </div>
@@ -301,7 +297,7 @@ export function LibraryPage({
       {/* Full Catalogue Grid */}
       <section>
         <h2 className="text-[16px] font-bold text-text-primary mb-3">
-          Catalogue Results ({filteredBooks.length})
+          Available Textbooks ({filteredBooks.length})
         </h2>
 
         {filteredBooks.length === 0 ? (
@@ -311,7 +307,7 @@ export function LibraryPage({
             </div>
             <h3 className="text-[18px] font-bold text-text-primary">No textbooks match these filters</h3>
             <p className="text-[14px] text-text-secondary mt-1 max-w-sm mx-auto">
-              Reset filters or import your own downloaded PDF textbook into IndexedDB.
+              Try resetting your filters or add a downloaded PDF from your device.
             </p>
             <button
               type="button"
@@ -370,7 +366,7 @@ export function LibraryPage({
                         </span>
                         {book.pdfPageCount && (
                           <span className="text-[10.5px] font-semibold text-text-secondary tabular-nums">
-                            {book.pdfPageCount} PDF pages
+                            {book.pdfPageCount} pages
                           </span>
                         )}
                         {!book.pdfPageCount && book.chaptersCount && (
@@ -399,7 +395,7 @@ export function LibraryPage({
                         rel="noopener noreferrer"
                         className="unnati-btn-secondary flex-1 h-10 text-[13px]"
                       >
-                        <span>Official Portal</span>
+                        <span>Download Book</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}

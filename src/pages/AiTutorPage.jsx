@@ -288,7 +288,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
                       : 'bg-background border border-border text-text-secondary'
                   }`}
                 >
-                  {geminiLive ? 'Live Gemini' : 'Offline Tutor'}
+                  {geminiLive ? 'AI Ready' : 'Basic Mode'}
                 </span>
               </h2>
               <p className="text-[12px] text-text-secondary truncate">

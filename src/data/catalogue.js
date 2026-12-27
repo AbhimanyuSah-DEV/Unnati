@@ -334,10 +334,10 @@ export function formatPageBadge(book, pdfPage) {
 
 export function getVerificationBadge(status) {
   if (status === 'verified-local') {
-    return { label: 'Verified PDF', bg: '#DDF2E7', color: '#176B50' };
+    return { label: 'Ready to Read', bg: '#DDF2E7', color: '#176B50' };
   }
   if (status === 'imported-local') {
-    return { label: 'Imported PDF (Saved)', bg: '#E8F1FF', color: '#1E4E8C' };
+    return { label: 'My Textbook', bg: '#E8F1FF', color: '#1E4E8C' };
   }
-  return { label: 'Official Portal', bg: '#F7F8F4', color: '#55615B' };
+  return { label: 'Official Website', bg: '#F7F8F4', color: '#55615B' };
 }

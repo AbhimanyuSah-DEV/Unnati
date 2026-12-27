@@ -44,7 +44,14 @@ export function PdfViewer({
     setSelectedSnippet('');
     setPillPos(null);
 
-    const loadingTask = pdfjsLib.getDocument({ url: pdfUrl });
+    const loadingTask = pdfjsLib.getDocument({
+      url: pdfUrl,
+      cMapUrl: '/pdfjs/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/pdfjs/standard_fonts/',
+      wasmUrl: '/pdfjs/wasm/',
+      iccUrl: '/pdfjs/iccs/',
+    });
     loadingTask.promise
       .then((doc) => {
         if (cancelled) {

@@ -1,16 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { AppShell } from './components/AppShell';
 import { LandingPage } from './pages/LandingPage';
 import { AuthOnboardingPage } from './pages/AuthOnboardingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LibraryPage } from './pages/LibraryPage';
-import { ReaderPage } from './pages/ReaderPage';
-import { AiTutorPage } from './pages/AiTutorPage';
-import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
-import { ProgressPage } from './pages/ProgressPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { FlashcardsPage } from './pages/FlashcardsPage';
+
+// Code-split heavy workspaces so initial landing/dashboard loads stay fast
+const ReaderPage = lazy(() =>
+  import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage }))
+);
+const AiTutorPage = lazy(() =>
+  import('./pages/AiTutorPage').then((m) => ({ default: m.AiTutorPage }))
+);
+const VoiceAssistantPage = lazy(() =>
+  import('./pages/VoiceAssistantPage').then((m) => ({ default: m.VoiceAssistantPage }))
+);
+const ProgressPage = lazy(() =>
+  import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage }))
+);
+const FlashcardsPage = lazy(() =>
+  import('./pages/FlashcardsPage').then((m) => ({ default: m.FlashcardsPage }))
+);
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[55vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
+      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      <span className="text-[13px] font-semibold">Loading workspace...</span>
+    </div>
+  );
+}
 import { DEFAULT_USER, INITIAL_TASKS } from './data/unnatiData';
 import { OFFICIAL_CATALOGUE } from './data/catalogue';
 import {
@@ -290,22 +312,24 @@ export default function App() {
     );
   }
 
-  // Screen 5: Dedicated Full-Workspace Digital Textbook Reader
+  // Screen 5: Dedicated Full-Workspace Digital Textbook Reader (lazy-loaded)
   if (route === 'reader') {
     return (
-      <ReaderPage
-        key={readerState.bookId}
-        bookId={readerState.bookId}
-        books={allBooks}
-        initialPage={readerState.page}
-        user={user}
-        onLanguageChange={handleLanguageChange}
-        onProgressUpdate={handleProgressUpdate}
-        onBackToLibrary={() => navigate('library')}
-        onOpenVoice={() => navigate('voice')}
-        onOpenTutor={() => navigate('tutor')}
-        onOpenQuiz={() => navigate('progress')}
-      />
+      <Suspense fallback={<RouteLoader />}>
+        <ReaderPage
+          key={readerState.bookId}
+          bookId={readerState.bookId}
+          books={allBooks}
+          initialPage={readerState.page}
+          user={user}
+          onLanguageChange={handleLanguageChange}
+          onProgressUpdate={handleProgressUpdate}
+          onBackToLibrary={() => navigate('library')}
+          onOpenVoice={() => navigate('voice')}
+          onOpenTutor={() => navigate('tutor')}
+          onOpenQuiz={() => navigate('progress')}
+        />
+      </Suspense>
     );
   }
 
@@ -401,29 +425,37 @@ export default function App() {
         />
       )}
       {route === 'tutor' && (
-        <AiTutorPage
-          user={user}
-          onLanguageChange={handleLanguageChange}
-          onOpenVoice={() => navigate('voice')}
-        />
+        <Suspense fallback={<RouteLoader />}>
+          <AiTutorPage
+            user={user}
+            onLanguageChange={handleLanguageChange}
+            onOpenVoice={() => navigate('voice')}
+          />
+        </Suspense>
       )}
       {route === 'voice' && (
-        <VoiceAssistantPage
-          user={user}
-          onLanguageChange={handleLanguageChange}
-          onOpenTutor={() => navigate('tutor')}
-        />
+        <Suspense fallback={<RouteLoader />}>
+          <VoiceAssistantPage
+            user={user}
+            onLanguageChange={handleLanguageChange}
+            onOpenTutor={() => navigate('tutor')}
+          />
+        </Suspense>
       )}
       {route === 'flashcards' && (
-        <FlashcardsPage user={user} onActivity={handleLogActivity} />
+        <Suspense fallback={<RouteLoader />}>
+          <FlashcardsPage user={user} onActivity={handleLogActivity} />
+        </Suspense>
       )}
       {route === 'progress' && (
-        <ProgressPage
-          quizStats={quizStats}
-          metrics={metrics}
-          readingProgress={readingProgress}
-          onQuizComplete={handleQuizComplete}
-        />
+        <Suspense fallback={<RouteLoader />}>
+          <ProgressPage
+            quizStats={quizStats}
+            metrics={metrics}
+            readingProgress={readingProgress}
+            onQuizComplete={handleQuizComplete}
+          />
+        </Suspense>
       )}
       {route === 'planner' && (
         <PlannerPage

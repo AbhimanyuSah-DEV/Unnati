@@ -18,7 +18,14 @@ const inFlightIndex = new Map();
 
 async function loadPdfDoc(pdfUrl) {
   if (memoryDocCache.has(pdfUrl)) return memoryDocCache.get(pdfUrl);
-  const doc = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
+  const doc = await pdfjsLib.getDocument({
+    url: pdfUrl,
+    cMapUrl: '/pdfjs/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: '/pdfjs/standard_fonts/',
+    wasmUrl: '/pdfjs/wasm/',
+    iccUrl: '/pdfjs/iccs/',
+  }).promise;
   memoryDocCache.set(pdfUrl, doc);
   return doc;
 }

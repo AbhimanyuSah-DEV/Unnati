@@ -101,8 +101,9 @@ export function ReaderPage({
     setSearchResults([]);
     stopSpeaking();
     setSpeaking(false);
+    // Only reset reader state when switching textbooks (not when jumping pages via RAG citations)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.id, initialPage]);
+  }, [book.id]);
 
   useEffect(() => {
     saveBookmarks(book.id, bookmarkedPages);

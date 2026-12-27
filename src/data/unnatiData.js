@@ -43,6 +43,9 @@ export const TEXTBOOKS = [
     coverAccent: '#DDF2E7',
     coverPattern: 'science',
     publisher: 'Balbharati, Pune',
+    sourceUrl: 'https://ebooks.ebalbharati.in/',
+    pdfUrl: '/textbooks/class-8/science.pdf',
+    fileSize: '8.4 MB',
     recentlyOpened: true,
     activeChapterId: 'ch-4',
     chapters: [
@@ -104,6 +107,9 @@ export const TEXTBOOKS = [
     coverAccent: '#E8F1FF',
     coverPattern: 'math',
     publisher: 'Balbharati, Pune',
+    sourceUrl: 'https://ebooks.ebalbharati.in/',
+    pdfUrl: '/textbooks/class-8/maths.pdf',
+    fileSize: '4.5 MB',
     recentlyOpened: true,
     activeChapterId: 'm-ch-4',
     chapters: [
@@ -129,6 +135,7 @@ export const TEXTBOOKS = [
     coverAccent: '#F2EAFE',
     coverPattern: 'english',
     publisher: 'Balbharati, Pune',
+    sourceUrl: 'https://ebooks.ebalbharati.in/',
     recentlyOpened: true,
     activeChapterId: 'e-ch-3',
     chapters: [

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, BookOpen, Clock, RotateCcw, GraduationCap } from 'lucide-react';
+import { Search, BookOpen, Clock, RotateCcw, GraduationCap, ExternalLink, FileText } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
 import { TEXTBOOKS } from '../data/unnatiData';
 
@@ -44,8 +44,19 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
             </p>
           </div>
         </div>
-        <div className="text-[12.5px] font-semibold text-text-secondary">
-          Official Balbharati Prescribed Textbooks
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-[12.5px] font-semibold text-text-secondary">
+            Official Balbharati Prescribed Textbooks
+          </span>
+          <a
+            href="https://ebooks.ebalbharati.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-surface border border-primary/30 text-primary text-[12px] font-bold hover:bg-light-green transition-colors"
+          >
+            <span>More on eBalbharati</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
 
@@ -193,6 +204,16 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
                     <p className="text-[12.5px] text-text-secondary mt-0.5 line-clamp-1">
                       {book.medium} Medium • {book.standard}
                     </p>
+                    {book.pdfUrl ? (
+                      <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-green text-primary text-[10.5px] font-bold">
+                        <FileText className="w-3 h-3" />
+                        <span>PDF Ready • {book.fileSize}</span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-background text-text-secondary text-[10.5px] font-semibold border border-border">
+                        <span>Interactive Preview</span>
+                      </div>
+                    )}
 
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-[11.5px] font-semibold mb-1">

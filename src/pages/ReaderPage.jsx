@@ -24,6 +24,8 @@ import {
   Mic,
   Send,
   X,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import { TEXTBOOKS, READER_PAGES, AI_RESPONSES_BY_MODE, LANGUAGES } from '../data/unnatiData';
 
@@ -65,6 +67,11 @@ export function ReaderPage({
   const [customAnswer, setCustomAnswer] = useState(null);
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [viewMode, setViewMode] = useState(book.pdfUrl ? 'pdf' : 'notes');
+
+  useEffect(() => {
+    setViewMode(book.pdfUrl ? 'pdf' : 'notes');
+  }, [book.id, book.pdfUrl]);
 
   const pageData = READER_PAGES[page] || READER_PAGES[28];
   const isBookmarked = bookmarkedPages.includes(page);
@@ -430,69 +437,132 @@ export function ReaderPage({
         {/* CENTRE: Authentic Balbharati PDF Page Reader */}
         <main className="flex-1 min-w-0 flex flex-col items-center p-4 sm:p-6 lg:p-8 gap-4 overflow-y-auto">
           {/* PDF Controls Bar */}
-          <div className="w-full max-w-3xl bg-surface border border-border rounded-[14px] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="w-full max-w-4xl bg-surface border border-border rounded-[14px] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(26, p - 1))}
-                aria-label="Previous page"
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <div className="flex items-center gap-1.5 text-[13px] text-text-primary tabular-nums">
-                <span>Page</span>
-                <input
-                  type="number"
-                  value={page}
-                  min={26}
-                  max={29}
-                  onChange={(e) => setPage(Math.max(26, Math.min(29, Number(e.target.value) || 28)))}
-                  className="w-12 h-8 px-1.5 rounded-lg border border-border text-center font-bold text-[12.5px]"
-                />
-                <span className="text-text-secondary">of 45</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(29, p + 1))}
-                aria-label="Next page"
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {book.pdfUrl && (
+                <div className="inline-flex items-center p-0.5 rounded-[10px] bg-background border border-border mr-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('pdf')}
+                    className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-[8px] text-[12px] font-bold transition-colors ${
+                      viewMode === 'pdf'
+                        ? 'bg-primary text-white shadow-sm'
+                        : 'text-text-secondary hover:text-primary'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Official PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('notes')}
+                    className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-[8px] text-[12px] font-bold transition-colors ${
+                      viewMode === 'notes'
+                        ? 'bg-primary text-white shadow-sm'
+                        : 'text-text-secondary hover:text-primary'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>AI Notes</span>
+                  </button>
+                </div>
+              )}
+
+              {viewMode === 'notes' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(26, p - 1))}
+                    aria-label="Previous page"
+                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5 text-[13px] text-text-primary tabular-nums">
+                    <span>Page</span>
+                    <input
+                      type="number"
+                      value={page}
+                      min={26}
+                      max={29}
+                      onChange={(e) => setPage(Math.max(26, Math.min(29, Number(e.target.value) || 28)))}
+                      className="w-12 h-8 px-1.5 rounded-lg border border-border text-center font-bold text-[12.5px]"
+                    />
+                    <span className="text-text-secondary">of 45</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(29, p + 1))}
+                    aria-label="Next page"
+                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary">
+                  <span>{book.title}</span>
+                  <span>•</span>
+                  <span className="text-primary">{book.fileSize}</span>
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(85, z - 10))}
-                aria-label="Zoom out"
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-              <span className="text-[12.5px] font-bold text-text-primary tabular-nums w-11 text-center">
-                {zoom}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(125, z + 10))}
-                aria-label="Zoom in"
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom(100)}
-                className="px-2.5 h-8 rounded-lg border border-border text-[12px] font-semibold text-text-secondary hover:bg-light-green hover:text-primary transition-colors"
-              >
-                Fit Width
-              </button>
+              {viewMode === 'pdf' && book.pdfUrl ? (
+                <a
+                  href={book.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-border bg-surface text-[12px] font-semibold text-primary hover:bg-light-green transition-colors"
+                >
+                  <span>Open PDF Tab</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(85, z - 10))}
+                    aria-label="Zoom out"
+                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                  <span className="text-[12.5px] font-bold text-text-primary tabular-nums w-11 text-center">
+                    {zoom}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(125, z + 10))}
+                    aria-label="Zoom in"
+                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-light-green hover:text-primary transition-colors"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom(100)}
+                    className="px-2.5 h-8 rounded-lg border border-border text-[12px] font-semibold text-text-secondary hover:bg-light-green hover:text-primary transition-colors"
+                  >
+                    Fit Width
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Authentic Textbook Sheet */}
+          {viewMode === 'pdf' && book.pdfUrl ? (
+            <div className="w-full max-w-4xl flex-1 min-h-[70vh] bg-surface border border-border rounded-[16px] shadow-card overflow-hidden flex flex-col">
+              <iframe
+                key={book.pdfUrl}
+                src={`${book.pdfUrl}#toolbar=1&navpanes=0`}
+                title={`${book.title} — ${book.standard} Balbharati PDF`}
+                className="w-full flex-1 min-h-[680px] border-0 bg-white"
+              />
+            </div>
+          ) : (
+          /* Authentic Textbook Sheet */
           <article
             className="w-full max-w-3xl bg-surface border border-border rounded-[16px] shadow-card p-6 sm:p-10 lg:p-12 flex flex-col gap-6 transition-transform origin-top"
             style={{ fontSize: `${zoom}%` }}
@@ -564,6 +634,7 @@ export function ReaderPage({
               <span className="tabular-nums font-bold">{page}</span>
             </div>
           </article>
+          )}
         </main>
 
         {/* RIGHT SIDEBAR: AI Learning Companion (320px desktop) */}

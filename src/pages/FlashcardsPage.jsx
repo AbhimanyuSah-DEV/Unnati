@@ -13,6 +13,16 @@ import {
 import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
 import { speakText, stopSpeaking } from '../services/voiceService';
 
+// Distinct, soft, high-contrast color themes — one per flashcard
+const CARD_THEMES = [
+  { name: 'mint', bg: '#E3F5EB', border: '#B2DEC6', text: '#14382B', muted: '#2F6652', accent: '#176B50', answerBg: '#D4EFE0' },
+  { name: 'sky', bg: '#E8F1FF', border: '#BAD4FA', text: '#162F54', muted: '#2C5691', accent: '#1E4E8C', answerBg: '#DBE9FF' },
+  { name: 'lavender', bg: '#F2EAFE', border: '#D4BFF8', text: '#321B5B', muted: '#5B3A8C', accent: '#5B3A8C', answerBg: '#E7DAFD' },
+  { name: 'amber', bg: '#FFF1DB', border: '#F2CF96', text: '#4A2D00', muted: '#855300', accent: '#9A6300', answerBg: '#FFE6BE' },
+  { name: 'teal', bg: '#E1F3F1', border: '#B0DDD7', text: '#123A36', muted: '#1E6962', accent: '#14635B', answerBg: '#D0ECE8' },
+  { name: 'rose', bg: '#FCECEE', border: '#F0C8CD', text: '#521E24', muted: '#8C3540', accent: '#9E3340', answerBg: '#F9DFE2' },
+];
+
 const DEFAULT_FLASHCARDS = [
   {
     id: 'fc-1',
@@ -21,6 +31,7 @@ const DEFAULT_FLASHCARDS = [
     back: 'The opposition offered by a conductor to the flow of electric current through it. Thin nichrome wires have high resistance and produce heat.',
     hint: 'Think of a narrow, bumpy road for electrons.',
     status: 'mastered',
+    colorIndex: 0,
   },
   {
     id: 'fc-2',
@@ -29,6 +40,7 @@ const DEFAULT_FLASHCARDS = [
     back: 'I = Q / t (Charge ÷ Time). The SI unit of electric current is the Ampere (A).',
     hint: 'Named after André-Marie Ampère.',
     status: 'practice',
+    colorIndex: 1,
   },
   {
     id: 'fc-3',
@@ -37,6 +49,7 @@ const DEFAULT_FLASHCARDS = [
     back: 'The central graphite rod acts as the positive terminal, while the outer zinc container is the negative terminal.',
     hint: 'Look at the black rod in the middle.',
     status: 'good',
+    colorIndex: 4,
   },
   {
     id: 'fc-4',
@@ -45,6 +58,7 @@ const DEFAULT_FLASHCARDS = [
     back: 'Perform the same inverse operation on both sides: subtract 3 → 2x = 8, then divide by 2 → x = 4.',
     hint: 'Keep the weighing scale balanced.',
     status: 'mastered',
+    colorIndex: 3,
   },
   {
     id: 'fc-5',
@@ -53,6 +67,7 @@ const DEFAULT_FLASHCARDS = [
     back: '∛125 = 5 because 5 × 5 × 5 = 125.',
     hint: 'Think of a number multiplied by itself 3 times.',
     status: 'practice',
+    colorIndex: 5,
   },
   {
     id: 'fc-6',
@@ -61,14 +76,9 @@ const DEFAULT_FLASHCARDS = [
     back: 'Giving human qualities or actions to non-human things. Example: “The wind whispered softly through the trees.”',
     hint: 'Notice the word “person” inside the term.',
     status: 'good',
+    colorIndex: 2,
   },
 ];
-
-const SUBJECT_STYLES = {
-  Science: { bg: '#DDF2E7', color: '#176B50' },
-  Mathematics: { bg: '#E8F1FF', color: '#1E4E8C' },
-  English: { bg: '#F2EAFE', color: '#5B3A8C' },
-};
 
 const STATUS_BADGE = {
   practice: { label: 'Needs Practice', bg: '#FFEEDC', color: '#6B4200' },
@@ -78,7 +88,7 @@ const STATUS_BADGE = {
 
 export function FlashcardsPage({ user, onActivity }) {
   const [cards, setCards] = useState(() => loadJSON(STORAGE_KEYS.flashcards, DEFAULT_FLASHCARDS));
-  const [filter, setFilter] = useState('All'); // All | Science | Mathematics | English | practice
+  const [filter, setFilter] = useState('All');
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -101,6 +111,11 @@ export function FlashcardsPage({ user, onActivity }) {
 
   const safeIdx = filtered.length > 0 ? Math.min(index, filtered.length - 1) : 0;
   const current = filtered[safeIdx];
+  const theme = current
+    ? CARD_THEMES[(typeof current.colorIndex === 'number' ? current.colorIndex : safeIdx) % CARD_THEMES.length]
+    : CARD_THEMES[0];
+  const nextTheme = CARD_THEMES[((typeof current?.colorIndex === 'number' ? current.colorIndex : safeIdx) + 1) % CARD_THEMES.length];
+
   const masteredCount = cards.filter((c) => c.status === 'mastered').length;
   const practiceCount = cards.filter((c) => c.status === 'practice').length;
 
@@ -123,6 +138,7 @@ export function FlashcardsPage({ user, onActivity }) {
       back: newCard.back.trim(),
       hint: newCard.hint.trim(),
       status: 'practice',
+      colorIndex: cards.length % CARD_THEMES.length,
     };
     setCards((prev) => [item, ...prev]);
     setNewCard({ subject: newCard.subject, front: '', back: '', hint: '' });
@@ -222,7 +238,7 @@ export function FlashcardsPage({ user, onActivity }) {
       )}
 
       {/* Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex items-center justify-center sm:justify-start gap-1.5 overflow-x-auto pb-1">
         {[
           { id: 'All', label: 'All Cards' },
           { id: 'practice', label: 'Needs Practice' },
@@ -250,7 +266,7 @@ export function FlashcardsPage({ user, onActivity }) {
         ))}
       </div>
 
-      {/* Main Interactive Flip Card */}
+      {/* Main Vertical Portrait Flip Card */}
       {!current ? (
         <div className="unnati-card p-12 text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-light-green text-primary flex items-center justify-center mx-auto">
@@ -262,104 +278,143 @@ export function FlashcardsPage({ user, onActivity }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div
-            onClick={() => setFlipped((f) => !f)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                setFlipped((f) => !f);
-              }
-            }}
-            className={`unnati-card min-h-[290px] sm:min-h-[320px] p-6 sm:p-10 flex flex-col justify-between cursor-pointer select-none transition-all duration-200 border-2 ${
-              flipped ? 'bg-light-green/35 border-primary/35' : 'bg-surface border-border hover:border-primary/40'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-[11.5px] font-bold px-2.5 py-1 rounded-full"
-                  style={SUBJECT_STYLES[current.subject] || SUBJECT_STYLES.Science}
-                >
-                  {current.subject}
-                </span>
-                <span
-                  className="text-[11px] font-bold px-2.5 py-1 rounded-full"
-                  style={STATUS_BADGE[current.status] || STATUS_BADGE.good}
-                >
-                  {STATUS_BADGE[current.status]?.label || 'Good'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakText(flipped ? current.back : current.front, user.language);
-                  }}
-                  aria-label="Read card aloud"
-                  className="w-8 h-8 rounded-lg border border-border bg-surface text-primary hover:bg-light-green flex items-center justify-center"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(current.id);
-                  }}
-                  aria-label="Delete flashcard"
-                  className="w-8 h-8 rounded-lg border border-border bg-surface text-text-secondary hover:bg-red-50 hover:text-red-700 flex items-center justify-center"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+        <div className="flex flex-col items-center gap-6 pt-2">
+          {/* Stacked Vertical Deck Container */}
+          <div className="relative w-full max-w-[360px]">
+            {/* Subtle back card peeking out for physical deck feel */}
+            {filtered.length > 1 && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 rounded-[24px] border transition-colors duration-300 translate-x-2.5 translate-y-2.5 rotate-[2deg] opacity-75"
+                style={{ backgroundColor: nextTheme.bg, borderColor: nextTheme.border }}
+              />
+            )}
 
-            <div className="my-8 text-center space-y-3">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-primary">
-                {flipped ? 'Answer' : 'Question'}
-              </span>
-              <p className="text-[20px] sm:text-[25px] font-bold text-text-primary leading-snug max-w-xl mx-auto">
-                {flipped ? current.back : current.front}
-              </p>
-              {!flipped && current.hint && showHint && (
-                <p className="text-[13.5px] font-medium text-amber-dark bg-amber-soft inline-block px-3.5 py-1.5 rounded-full">
-                  Hint: {current.hint}
+            {/* Active Vertical Flashcard */}
+            <div
+              onClick={() => setFlipped((f) => !f)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  setFlipped((f) => !f);
+                }
+              }}
+              style={{
+                backgroundColor: flipped ? theme.answerBg : theme.bg,
+                borderColor: theme.border,
+                color: theme.text,
+              }}
+              className="relative z-10 w-full min-h-[460px] sm:min-h-[490px] rounded-[24px] border-2 shadow-elevated p-6 sm:p-7 flex flex-col justify-between cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
+            >
+              {/* Top Row: Subject, Status, Audio & Delete */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className="text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-white/90 shadow-sm"
+                    style={{ color: theme.accent }}
+                  >
+                    {current.subject}
+                  </span>
+                  <span
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm"
+                    style={{
+                      backgroundColor: STATUS_BADGE[current.status]?.bg || '#E8F1FF',
+                      color: STATUS_BADGE[current.status]?.color || '#1E4E8C',
+                    }}
+                  >
+                    {STATUS_BADGE[current.status]?.label || 'Good'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakText(flipped ? current.back : current.front, user.language);
+                    }}
+                    aria-label="Read card aloud"
+                    className="w-8 h-8 rounded-lg bg-white/90 border border-black/5 flex items-center justify-center shadow-sm hover:bg-white transition-colors"
+                    style={{ color: theme.accent }}
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(current.id);
+                    }}
+                    aria-label="Delete flashcard"
+                    className="w-8 h-8 rounded-lg bg-white/90 border border-black/5 text-text-secondary hover:bg-red-50 hover:text-red-700 flex items-center justify-center shadow-sm transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Center Question / Answer Content */}
+              <div className="my-8 text-center space-y-4 px-1">
+                <span
+                  className="inline-block text-[11px] font-extrabold uppercase tracking-[0.16em] px-3 py-1 rounded-full bg-white/75"
+                  style={{ color: theme.accent }}
+                >
+                  {flipped ? 'Answer' : 'Question'}
+                </span>
+                <p
+                  className={`${
+                    flipped ? 'text-[17.5px] sm:text-[18.5px] font-semibold' : 'text-[23px] sm:text-[26px] font-extrabold'
+                  } leading-snug`}
+                  style={{ color: theme.text }}
+                >
+                  {flipped ? current.back : current.front}
                 </p>
-              )}
-            </div>
 
-            <div className="flex items-center justify-between text-[12.5px] text-text-secondary font-semibold">
-              {!flipped && current.hint ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowHint((v) => !v);
-                  }}
-                  className="text-primary hover:underline"
-                >
-                  {showHint ? 'Hide hint' : 'Show hint'}
-                </button>
-              ) : (
-                <span />
-              )}
-              <span className="inline-flex items-center gap-1.5 text-primary">
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Tap card to flip</span>
-              </span>
-              <span className="tabular-nums">
-                {safeIdx + 1} / {filtered.length}
-              </span>
+                {!flipped && current.hint && showHint && (
+                  <p className="text-[13px] font-semibold text-amber-dark bg-white/90 border border-amber-accent/50 inline-block px-3.5 py-2 rounded-2xl shadow-sm">
+                    💡 {current.hint}
+                  </p>
+                )}
+              </div>
+
+              {/* Bottom Bar */}
+              <div className="pt-3 border-t border-black/10 flex items-center justify-between text-[12px] font-bold">
+                {!flipped && current.hint ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowHint((v) => !v);
+                    }}
+                    className="hover:underline"
+                    style={{ color: theme.accent }}
+                  >
+                    {showHint ? 'Hide hint' : 'Show hint'}
+                  </button>
+                ) : (
+                  <span style={{ color: theme.muted }} className="opacity-75">
+                    {flipped ? 'Flipped' : 'Card'}
+                  </span>
+                )}
+
+                <span className="inline-flex items-center gap-1" style={{ color: theme.accent }}>
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Tap to flip</span>
+                </span>
+
+                <span className="tabular-nums" style={{ color: theme.muted }}>
+                  {safeIdx + 1} / {filtered.length}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          {/* Centered Controls Under Vertical Card */}
+          <div className="w-full max-w-[360px] space-y-3 pt-1">
+            {/* Prev / Next */}
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -367,7 +422,7 @@ export function FlashcardsPage({ user, onActivity }) {
                   setShowHint(false);
                   setIndex((i) => (i - 1 + filtered.length) % filtered.length);
                 }}
-                className="unnati-btn-secondary h-10 px-4 text-[13px]"
+                className="unnati-btn-secondary h-10 text-[13.5px]"
               >
                 <ChevronLeft className="w-4 h-4" /> Prev
               </button>
@@ -378,32 +433,32 @@ export function FlashcardsPage({ user, onActivity }) {
                   setShowHint(false);
                   setIndex((i) => (i + 1) % filtered.length);
                 }}
-                className="unnati-btn-secondary h-10 px-4 text-[13px]"
+                className="unnati-btn-secondary h-10 text-[13.5px]"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             {/* Spaced repetition mastery buttons */}
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => rateCard('practice')}
-                className="h-10 px-3.5 rounded-[12px] bg-amber-soft text-amber-dark font-bold text-[12.5px] hover:bg-amber-accent/40 transition-colors"
+                className="h-10 px-2 rounded-[12px] bg-amber-soft border border-amber-accent/40 text-amber-dark font-bold text-[12px] hover:bg-amber-accent/35 transition-colors whitespace-nowrap"
               >
-                Needs Practice
+                Practice
               </button>
               <button
                 type="button"
                 onClick={() => rateCard('good')}
-                className="h-10 px-3.5 rounded-[12px] bg-light-blue text-[#1E4E8C] font-bold text-[12.5px] hover:opacity-90 transition-opacity"
+                className="h-10 px-2 rounded-[12px] bg-light-blue border border-[#BFD7FA] text-[#1E4E8C] font-bold text-[12px] hover:opacity-90 transition-opacity"
               >
                 Good
               </button>
               <button
                 type="button"
                 onClick={() => rateCard('mastered')}
-                className="h-10 px-3.5 rounded-[12px] bg-primary text-white font-bold text-[12.5px] hover:bg-primary-hover inline-flex items-center gap-1 transition-colors"
+                className="h-10 px-2 rounded-[12px] bg-primary text-white font-bold text-[12px] hover:bg-primary-hover inline-flex items-center justify-center gap-1 transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Mastered
               </button>

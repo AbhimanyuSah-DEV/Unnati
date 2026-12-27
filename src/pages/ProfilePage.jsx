@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles, Eye, EyeOff, Loader2, PlugZap } from 'lucide-react';
+import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles } from 'lucide-react';
 import { STANDARDS, LANGUAGES } from '../data/unnatiData';
-import { getGeminiApiKey, setGeminiApiKey } from '../services/storageService';
-import { testGeminiConnection, getActiveModelName } from '../services/geminiClient';
 
 export function ProfilePage({ user, onUpdateUser, onLogout }) {
   const [form, setForm] = useState({
@@ -15,23 +13,10 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
     dailyReminder: true,
   });
   const [savedToast, setSavedToast] = useState(false);
-  const [geminiKey, setGeminiKeyInput] = useState(() => getGeminiApiKey());
-  const [showKey, setShowKey] = useState(false);
-  const [testingKey, setTestingKey] = useState(false);
-  const [testResult, setTestResult] = useState(null);
-
-  const handleTestKey = async () => {
-    setTestingKey(true);
-    setTestResult(null);
-    const result = await testGeminiConnection(geminiKey);
-    setTestResult(result);
-    setTestingKey(false);
-  };
 
   const handleSave = (e) => {
     e.preventDefault();
     const clean = form.fullName.trim() || user.fullName;
-    setGeminiApiKey(geminiKey);
     onUpdateUser({
       ...user,
       fullName: clean,
@@ -126,6 +111,7 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
               onChange={(e) => setForm({ ...form, board: e.target.value })}
             >
               <option>Maharashtra State Board</option>
+              <option>CBSE</option>
             </select>
           </div>
 
@@ -163,90 +149,26 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
         </div>
       </div>
 
-      {/* Optional Live Gemini AI Integration */}
-      <div className="unnati-card p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-light-green text-primary flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-[17px] font-bold text-text-primary">AI Engine (Optional Gemini API)</h3>
-              <p className="text-[13px] text-text-secondary">
-                Model: <code className="font-semibold text-text-primary">{getActiveModelName()}</code>. Paste your Gemini key below or set <code className="font-semibold text-text-primary">VITE_GEMINI_API_KEY</code> in <code className="font-semibold text-text-primary">.env.local</code>.
-              </p>
-            </div>
-          </div>
-          <span
-            className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-              geminiKey.trim()
-                ? 'bg-light-green text-primary'
-                : 'bg-background border border-border text-text-secondary'
-            }`}
-          >
-            {geminiKey.trim() ? 'Live Gemini Ready' : 'Smart Offline Tutor'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <input
-              type={showKey ? 'text' : 'password'}
-              value={geminiKey}
-              onChange={(e) => setGeminiKeyInput(e.target.value)}
-              placeholder="Paste AIza... Gemini API key (leave blank for offline demo)"
-              className="unnati-input pr-11 font-mono text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((v) => !v)}
-              aria-label={showKey ? 'Hide API key' : 'Show API key'}
-              className="absolute right-3 top-3 text-text-secondary hover:text-primary"
-            >
-              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-          <button
-            type="button"
-            disabled={testingKey}
-            onClick={handleTestKey}
-            className="unnati-btn-secondary h-11 px-4 text-[13px] whitespace-nowrap"
-          >
-            {testingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlugZap className="w-4 h-4" />}
-            <span>{testingKey ? 'Testing...' : 'Test'}</span>
-          </button>
-          {geminiKey && (
-            <button
-              type="button"
-              onClick={() => {
-                setGeminiKeyInput('');
-                setGeminiApiKey('');
-                setTestResult(null);
-              }}
-              className="unnati-btn-secondary h-11 px-4 text-[13px]"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        {testResult && (
-          <div
-            className={`px-3.5 py-2.5 rounded-[10px] text-[13px] font-semibold border ${
-              testResult.ok
-                ? 'bg-light-green/60 border-primary/30 text-primary'
-                : 'bg-amber-soft border-amber-accent/50 text-amber-dark'
-            }`}
-          >
-            {testResult.message}
-          </div>
-        )}
-      </div>
-
       {/* Application Settings */}
       <div className="unnati-card p-6 space-y-4">
         <h3 className="text-[17px] font-bold text-text-primary">Application Settings</h3>
 
         <div className="divide-y divide-border">
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <div>
+                <p className="text-[14px] font-semibold text-text-primary">Unnati AI Tutor</p>
+                <p className="text-[12.5px] text-text-secondary">
+                  Managed securely on our server — ready to answer your doubts anytime.
+                </p>
+              </div>
+            </div>
+            <span className="text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-light-green text-primary shrink-0">
+              Active
+            </span>
+          </div>
+
           <label className="py-3 flex items-center justify-between gap-4 cursor-pointer">
             <div className="flex items-center gap-3">
               <Bell className="w-4 h-4 text-primary" />
@@ -270,7 +192,9 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
               <Lock className="w-4 h-4 text-primary" />
               <div>
                 <p className="text-[14px] font-semibold text-text-primary">Account Security</p>
-                <p className="text-[12.5px] text-text-secondary">Password last updated 30 days ago.</p>
+                <p className="text-[12.5px] text-text-secondary">
+                  Demo profile stored locally on your device.
+                </p>
               </div>
             </div>
             <span className="text-[12px] font-bold text-primary">Protected</span>

@@ -432,16 +432,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               })}
             </div>
             <span className="text-[11px] font-medium text-text-secondary">
-              {geminiLive ? (
-                `${activeBook.subject} • ${user.standard}`
-              ) : (
-                <>
-                  Smart Offline Mode •{' '}
-                  <a href="#profile" className="text-primary font-bold hover:underline">
-                    Connect Gemini Key
-                  </a>
-                </>
-              )}
+              {activeBook.subject} • {user.standard}
             </span>
           </div>
 

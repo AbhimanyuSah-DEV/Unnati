@@ -1,89 +1,43 @@
-// Textbook-grounded Gemini AI client (Phase 9 & Phase 10).
-// Supports:
-//   - Verified RAG context injection (never fabricates page citations!)
-//   - Server-side proxy mode (/api/gemini) when VITE_USE_API_PROXY=true
-//   - Local BYO key mode (.env.local or Profile settings) for local demos
-//   - Multi-turn conversation history & strict Marathi/Hindi Devanagari rules
-
-import { getGeminiApiKey } from './storageService';
+// Client-side AI service calling our secure server-side proxy (/api/gemini).
+// ZERO API keys are ever read, stored, or sent from the browser!
 
 const DEFAULT_MODEL = (import.meta.env.VITE_AI_MODEL || 'gemini-3.5-flash-lite').trim();
-const USE_PROXY = String(import.meta.env.VITE_USE_API_PROXY || '').toLowerCase() === 'true';
-
-function buildDirectEndpoint(model = DEFAULT_MODEL) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-}
 
 export function isUsingServerProxy() {
-  return USE_PROXY;
+  return true;
 }
 
 export function isGeminiConfigured() {
-  return USE_PROXY || Boolean(getGeminiApiKey());
+  return true;
 }
 
 export function getActiveModelName() {
   return DEFAULT_MODEL;
 }
 
-async function postToGemini(payload, apiKey, signal) {
-  if (USE_PROXY) {
-    return fetch('/api/gemini', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: JSON.stringify({ model: DEFAULT_MODEL, ...payload }),
-    });
-  }
-  return fetch(`${buildDirectEndpoint()}?key=${encodeURIComponent(apiKey)}`, {
+async function postToProxy(payload, signal) {
+  return fetch('/api/gemini', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal,
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ model: DEFAULT_MODEL, ...payload }),
   });
 }
 
-export async function testGeminiConnection(overrideKey) {
-  if (USE_PROXY) {
-    try {
-      const res = await postToGemini(
-        {
-          contents: [{ role: 'user', parts: [{ text: 'Reply with only: OK' }] }],
-          generationConfig: { maxOutputTokens: 10 },
-        },
-        ''
-      );
-      if (!res.ok) return { ok: false, message: `Proxy error: HTTP ${res.status}` };
-      return { ok: true, message: `Connected via secure /api/gemini proxy (${DEFAULT_MODEL})!` };
-    } catch (err) {
-      return { ok: false, message: `Proxy unreachable: ${err?.message || 'Unknown error'}` };
-    }
-  }
-
-  const apiKey = (overrideKey ?? getGeminiApiKey() ?? '').trim();
-  if (!apiKey) {
-    return {
-      ok: false,
-      message: 'No API key found. Add VITE_GEMINI_API_KEY in .env.local or paste it above.',
-    };
-  }
-
+export async function testGeminiConnection() {
   try {
-    const res = await postToGemini(
-      {
-        contents: [{ role: 'user', parts: [{ text: 'Reply with only: OK' }] }],
-        generationConfig: { maxOutputTokens: 10 },
-      },
-      apiKey
-    );
+    const res = await postToProxy({
+      contents: [{ role: 'user', parts: [{ text: 'Reply with only: OK' }] }],
+      generationConfig: { maxOutputTokens: 10 },
+    });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       const msg = errData?.error?.message || `HTTP ${res.status}`;
-      return { ok: false, message: `Connection failed: ${msg}` };
+      return { ok: false, message: `AI service unavailable: ${msg}` };
     }
-    return { ok: true, message: `Connected to ${DEFAULT_MODEL}! Live Gemini AI is ready.` };
-  } catch (err) {
-    return { ok: false, message: `Network error: ${err?.message || 'Could not reach Gemini API'}` };
+    return { ok: true, message: 'AI Tutor is connected and ready!' };
+  } catch {
+    return { ok: false, message: 'Could not reach AI service. Using offline tutor mode.' };
   }
 }
 
@@ -101,9 +55,6 @@ export async function callGeminiTutor({
   mode = 'doubt',
   history = [],
 }) {
-  const apiKey = getGeminiApiKey();
-  if (!USE_PROXY && !apiKey) return null;
-
   const modeHint =
     {
       simple: 'Explain in very simple, friendly words suitable for a school student.',
@@ -120,7 +71,6 @@ export async function callGeminiTutor({
       ? 'CRITICAL: Write EVERY word of "heading", "text", and all "bullets" strictly in natural Hindi using Devanagari script (do NOT reply in English).'
       : 'Write clearly in simple, friendly English.';
 
-  // Build verified context block from actual extracted PDF passages ONLY
   const hasPassages = Array.isArray(retrievedPassages) && retrievedPassages.length > 0;
   const contextBlock = hasPassages
     ? retrievedPassages
@@ -163,7 +113,9 @@ export async function callGeminiTutor({
   }
 
   const userContent = [
-    contextBlock ? `Verified textbook excerpts (${ragMode === 'rag' ? 'Whole-book RAG' : 'Current page'}):\n${contextBlock}` : '',
+    contextBlock
+      ? `Verified textbook excerpts (${ragMode === 'rag' ? 'Whole-book' : 'Current page'}):\n${contextBlock}`
+      : '',
     selectedQuote ? `Highlighted student excerpt:\n"${selectedQuote.slice(0, 1200)}"` : '',
     prompt ? `Student question:\n${prompt}` : `Explain this textbook content (${mode}).`,
   ]
@@ -176,7 +128,7 @@ export async function callGeminiTutor({
   const timeout = setTimeout(() => controller.abort(), 18000);
 
   try {
-    const res = await postToGemini(
+    const res = await postToProxy(
       {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
@@ -185,12 +137,11 @@ export async function callGeminiTutor({
           responseMimeType: 'application/json',
         },
       },
-      apiKey,
       controller.signal
     );
 
     if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}`);
+      throw new Error(`AI proxy HTTP ${res.status}`);
     }
 
     const data = await res.json();
@@ -200,15 +151,17 @@ export async function callGeminiTutor({
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
     const parsed = JSON.parse(cleaned);
 
-    // Derive verified citations STRICTLY from passages actually supplied
     let verifiedSources = [];
     if (hasPassages) {
       const pickedIndices = Array.isArray(parsed.usedSources)
-        ? parsed.usedSources.filter((n) => Number.isInteger(n) && n >= 1 && n <= retrievedPassages.length)
+        ? parsed.usedSources.filter(
+            (n) => Number.isInteger(n) && n >= 1 && n <= retrievedPassages.length
+          )
         : [];
-      const chosen = pickedIndices.length > 0
-        ? pickedIndices.map((idx) => retrievedPassages[idx - 1])
-        : retrievedPassages.slice(0, 2);
+      const chosen =
+        pickedIndices.length > 0
+          ? pickedIndices.map((idx) => retrievedPassages[idx - 1])
+          : retrievedPassages.slice(0, 2);
 
       const seen = new Set();
       verifiedSources = chosen
@@ -228,12 +181,12 @@ export async function callGeminiTutor({
 
     const citation =
       verifiedSources.length > 0
-        ? `Verified: ${verifiedSources
-            .map((s) => (s.printedPage ? `${s.chapterTitle} (p${s.printedPage})` : `${s.chapterTitle} (PDF p${s.pdfPage})`))
+        ? `Source: ${verifiedSources
+            .map((s) => (s.printedPage ? `${s.chapterTitle} (p${s.printedPage})` : `${s.chapterTitle}`))
             .join(' • ')}`
         : printedPage
-        ? `General AI guidance (no exact excerpt retrieved on Printed p${printedPage} • PDF p${pdfPage})`
-        : 'General AI guidance (no verified textbook passage retrieved)';
+        ? `General guidance (no exact excerpt found on p${printedPage})`
+        : 'General AI guidance';
 
     return {
       heading: parsed.heading || 'Here’s your explanation:',
@@ -244,8 +197,7 @@ export async function callGeminiTutor({
       isGrounded: verifiedSources.length > 0,
       live: true,
     };
-  } catch (err) {
-    console.warn('Gemini fallback to offline tutor:', err?.message || err);
+  } catch {
     return null;
   } finally {
     clearTimeout(timeout);

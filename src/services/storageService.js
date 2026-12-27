@@ -7,30 +7,18 @@ export const STORAGE_KEYS = {
   progress: 'unnati_reading_progress_v1',
   quizStats: 'unnati_quiz_stats_v1',
   bookmarksPrefix: 'unnati_bookmarks_',
-  geminiKey: 'unnati_gemini_api_key_v1',
   flashcards: 'unnati_flashcards_v1',
   activity: 'unnati_recent_activity_v1',
   focusMinutes: 'unnati_focus_minutes_v1',
 };
 
-export function getGeminiApiKey() {
-  try {
-    const envKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (envKey && envKey.trim()) return envKey.trim();
-    const stored = localStorage.getItem(STORAGE_KEYS.geminiKey);
-    return stored ? stored.trim() : '';
-  } catch {
-    return '';
+// Clear any legacy client-side key that older builds stored in localStorage
+try {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('unnati_gemini_api_key_v1');
   }
-}
-
-export function setGeminiApiKey(key) {
-  try {
-    if (!key || !key.trim()) localStorage.removeItem(STORAGE_KEYS.geminiKey);
-    else localStorage.setItem(STORAGE_KEYS.geminiKey, key.trim());
-  } catch {
-    // ignore storage errors
-  }
+} catch {
+  // ignore
 }
 
 export function loadJSON(key, fallback) {

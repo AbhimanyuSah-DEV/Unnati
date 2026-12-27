@@ -27,17 +27,29 @@ const SUBJECT_ICONS = {
 export function DashboardPage({
   user,
   tasks,
+  readingProgress = {},
+  quizStats,
   onToggleTask,
   onOpenReader,
   onOpenLibrary,
   onOpenTutor,
   onOpenVoice,
   onOpenPlanner,
+  onOpenQuiz,
 }) {
+  const sciProgress = readingProgress['sci-8'];
+  const continuePage = sciProgress?.page ?? 28;
+  const continueTotal = sciProgress?.totalPages ?? 45;
+  const continuePct = sciProgress?.progress ?? 62;
+  const accuracyPct =
+    quizStats && quizStats.totalAnswered > 0
+      ? Math.round((quizStats.totalCorrect / quizStats.totalAnswered) * 100)
+      : 88;
+
   const stats = [
-    { label: 'Pages Studied', value: '142', hint: '+18 this week', icon: FileText, color: '#176B50', bg: '#DDF2E7' },
+    { label: 'Pages Studied', value: String(114 + continuePage), hint: '+18 this week', icon: FileText, color: '#176B50', bg: '#DDF2E7' },
     { label: 'Chapters Completed', value: '23', hint: 'Across 3 subjects', icon: CheckCircle2, color: '#1E4E8C', bg: '#E8F1FF' },
-    { label: 'Quiz Accuracy', value: '88%', hint: '+4% vs last week', icon: Target, color: '#5B3A8C', bg: '#F2EAFE' },
+    { label: 'Quiz Accuracy', value: `${accuracyPct}%`, hint: `${quizStats?.quizzesCompleted ?? 3} quizzes taken`, icon: Target, color: '#5B3A8C', bg: '#F2EAFE' },
     { label: 'Learning Streak', value: '7 Days', hint: 'Keep it going!', icon: Flame, color: '#9A6300', bg: '#FFEEDC' },
   ];
 
@@ -67,19 +79,19 @@ export function DashboardPage({
                 Living World
               </h2>
               <p className="text-[13.5px] text-text-secondary mt-0.5">
-                Science and Technology — {user.standard} • Last visited Page 28 of 45
+                Science and Technology — {user.standard} • Last visited Page {continuePage} of {continueTotal}
               </p>
 
               {/* Progress Bar */}
               <div className="mt-4 max-w-md">
                 <div className="flex items-center justify-between text-[12px] font-bold mb-1.5">
-                  <span className="text-primary">62% completed</span>
-                  <span className="text-text-secondary tabular-nums">Page 28 / 45</span>
+                  <span className="text-primary">{continuePct}% completed</span>
+                  <span className="text-text-secondary tabular-nums">Page {continuePage} / {continueTotal}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-border overflow-hidden">
                   <div
                     className="h-full rounded-full bg-primary animate-progress"
-                    style={{ width: '62%' }}
+                    style={{ width: `${continuePct}%` }}
                   />
                 </div>
               </div>
@@ -89,7 +101,7 @@ export function DashboardPage({
           <div className="flex flex-row md:flex-col gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => onOpenReader('sci-8', 28)}
+              onClick={() => onOpenReader('sci-8', continuePage)}
               className="unnati-btn-primary h-11 px-6 text-[14px] flex-1 md:flex-none whitespace-nowrap"
             >
               <span>Continue Reading</span>
@@ -233,8 +245,16 @@ export function DashboardPage({
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((st) => {
           const Icon = st.icon;
+          const isQuiz = st.label === 'Quiz Accuracy';
           return (
-            <div key={st.label} className="unnati-card p-4 sm:p-5 flex items-center gap-3.5">
+            <button
+              key={st.label}
+              type="button"
+              onClick={isQuiz ? onOpenQuiz : undefined}
+              className={`unnati-card p-4 sm:p-5 flex items-center gap-3.5 text-left ${
+                isQuiz ? 'unnati-card-hover cursor-pointer' : 'cursor-default'
+              }`}
+            >
               <div
                 className="w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0"
                 style={{ backgroundColor: st.bg, color: st.color }}
@@ -248,7 +268,7 @@ export function DashboardPage({
                 </p>
                 <p className="text-[11px] font-semibold text-primary mt-0.5 truncate">{st.hint}</p>
               </div>
-            </div>
+            </button>
           );
         })}
       </section>

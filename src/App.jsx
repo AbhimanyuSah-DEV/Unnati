@@ -10,65 +10,131 @@ import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { DEFAULT_USER, INITIAL_TASKS } from './data/unnatiData';
+import { DEFAULT_USER, INITIAL_TASKS, TEXTBOOKS } from './data/unnatiData';
+import {
+  STORAGE_KEYS,
+  loadJSON,
+  saveJSON,
+  loadReadingProgress,
+  saveBookProgress,
+  loadQuizStats,
+  recordQuizResult,
+} from './services/storageService';
+import { stopSpeaking } from './services/voiceService';
 
-const STORAGE_KEY = 'unnati_student_profile_v1';
-const TASKS_STORAGE_KEY = 'unnati_study_tasks_v1';
+const VALID_ROUTES = [
+  'landing',
+  'login',
+  'register',
+  'dashboard',
+  'library',
+  'reader',
+  'tutor',
+  'voice',
+  'progress',
+  'planner',
+  'profile',
+];
+
+function parseHashRoute() {
+  const raw = (window.location.hash || '').replace(/^#\/?/, '').trim();
+  if (!raw) return { route: 'landing', bookId: 'sci-8', page: 28, subject: 'All' };
+  const parts = raw.split('/');
+  const route = VALID_ROUTES.includes(parts[0]) ? parts[0] : 'landing';
+  if (route === 'reader') {
+    const bookId = TEXTBOOKS.some((b) => b.id === parts[1]) ? parts[1] : 'sci-8';
+    const page = Number(parts[2]) > 0 ? Number(parts[2]) : 28;
+    return { route: 'reader', bookId, page, subject: 'All' };
+  }
+  if (route === 'library' && parts[1]) {
+    return { route: 'library', bookId: 'sci-8', page: 28, subject: decodeURIComponent(parts[1]) };
+  }
+  return { route, bookId: 'sci-8', page: 28, subject: 'All' };
+}
+
+function buildHash(route, opts = {}) {
+  if (route === 'reader') return `#reader/${opts.bookId || 'sci-8'}/${opts.page || 28}`;
+  if (route === 'library' && opts.subject && opts.subject !== 'All') {
+    return `#library/${encodeURIComponent(opts.subject)}`;
+  }
+  return `#${route}`;
+}
 
 export default function App() {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_USER;
-    } catch {
-      return DEFAULT_USER;
-    }
-  });
+  const initialHash = parseHashRoute();
 
-  // Routes: landing | login | register | dashboard | library | reader | tutor | voice | progress | planner | profile
-  const [route, setRoute] = useState('landing');
-  const [librarySubject, setLibrarySubject] = useState('All');
+  const [user, setUser] = useState(() => loadJSON(STORAGE_KEYS.profile, DEFAULT_USER));
+  const [route, setRoute] = useState(initialHash.route);
+  const [librarySubject, setLibrarySubject] = useState(initialHash.subject || 'All');
   const [librarySearch, setLibrarySearch] = useState('');
-  const [readerState, setReaderState] = useState({ bookId: 'sci-8', page: 28 });
-  const [tasks, setTasks] = useState(() => {
-    try {
-      const saved = localStorage.getItem(TASKS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_TASKS;
-    } catch {
-      return INITIAL_TASKS;
-    }
+  const [readerState, setReaderState] = useState({
+    bookId: initialHash.bookId || 'sci-8',
+    page: initialHash.page || 28,
   });
+  const [tasks, setTasks] = useState(() => loadJSON(STORAGE_KEYS.tasks, INITIAL_TASKS));
+  const [readingProgress, setReadingProgress] = useState(() => loadReadingProgress({}));
+  const [quizStats, setQuizStats] = useState(() => loadQuizStats());
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJSON(STORAGE_KEYS.profile, user);
   }, [user]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJSON(STORAGE_KEYS.tasks, tasks);
   }, [tasks]);
+
+  // Listen to browser Back / Forward hash changes
+  useEffect(() => {
+    const onHashChange = () => {
+      stopSpeaking();
+      const parsed = parseHashRoute();
+      setRoute(parsed.route);
+      if (parsed.route === 'reader') {
+        setReaderState({ bookId: parsed.bookId, page: parsed.page });
+      }
+      if (parsed.route === 'library') {
+        setLibrarySubject(parsed.subject || 'All');
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = (nextRoute, opts = {}) => {
+    stopSpeaking();
+    const targetHash = buildHash(nextRoute, opts);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleLanguageChange = (language) => {
     setUser((prev) => ({ ...prev, language }));
   };
 
-  const handleOpenReader = (bookId = 'sci-8', page = 28) => {
-    setReaderState({ bookId, page });
-    setRoute('reader');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleOpenReader = (bookId = 'sci-8', page) => {
+    const book = TEXTBOOKS.find((b) => b.id === bookId) || TEXTBOOKS[0];
+    const resolvedPage = page ?? readingProgress[bookId]?.page ?? book.lastVisitedPage ?? 1;
+    setReaderState({ bookId: book.id, page: resolvedPage });
+    navigate('reader', { bookId: book.id, page: resolvedPage });
+  };
+
+  const handleProgressUpdate = (bookId, page, totalPages) => {
+    setReaderState((prev) => (prev.bookId === bookId ? { ...prev, page } : prev));
+    const updated = saveBookProgress(bookId, page, totalPages);
+    setReadingProgress(updated);
   };
 
   const handleOpenLibrary = (subject = 'All') => {
     setLibrarySubject(subject);
-    setRoute('library');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('library', { subject });
+  };
+
+  const handleQuizComplete = (subject, score, total) => {
+    const updated = recordQuizResult(subject, score, total);
+    setQuizStats(updated);
   };
 
   const handleToggleTask = (id) => {
@@ -81,11 +147,6 @@ export default function App() {
 
   const handleDeleteTask = (id) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  const navigate = (nextRoute) => {
-    setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Screen 1: Marketing Landing Page
@@ -120,9 +181,11 @@ export default function App() {
         initialPage={readerState.page}
         user={user}
         onLanguageChange={handleLanguageChange}
+        onProgressUpdate={handleProgressUpdate}
         onBackToLibrary={() => navigate('library')}
         onOpenVoice={() => navigate('voice')}
         onOpenTutor={() => navigate('tutor')}
+        onOpenQuiz={() => navigate('progress')}
       />
     );
   }
@@ -150,8 +213,8 @@ export default function App() {
       showSearch: false,
     },
     progress: {
-      title: 'My Progress',
-      subtitle: 'Track your chapters, accuracy, and weekly consistency.',
+      title: 'My Progress & Quizzes',
+      subtitle: 'Track mastery, take chapter quizzes, and monitor your streak.',
       showSearch: false,
     },
     planner: {
@@ -185,18 +248,22 @@ export default function App() {
         <DashboardPage
           user={user}
           tasks={tasks}
+          readingProgress={readingProgress}
+          quizStats={quizStats}
           onToggleTask={handleToggleTask}
           onOpenReader={handleOpenReader}
           onOpenLibrary={handleOpenLibrary}
           onOpenTutor={() => navigate('tutor')}
           onOpenVoice={() => navigate('voice')}
           onOpenPlanner={() => navigate('planner')}
+          onOpenQuiz={() => navigate('progress')}
         />
       )}
       {route === 'library' && (
         <LibraryPage
           key={librarySubject}
           user={user}
+          readingProgress={readingProgress}
           initialSubject={librarySubject}
           globalSearch={librarySearch}
           onOpenReader={handleOpenReader}
@@ -216,7 +283,13 @@ export default function App() {
           onOpenTutor={() => navigate('tutor')}
         />
       )}
-      {route === 'progress' && <ProgressPage />}
+      {route === 'progress' && (
+        <ProgressPage
+          quizStats={quizStats}
+          readingProgress={readingProgress}
+          onQuizComplete={handleQuizComplete}
+        />
+      )}
       {route === 'planner' && (
         <PlannerPage
           tasks={tasks}

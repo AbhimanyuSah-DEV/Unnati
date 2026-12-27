@@ -7,13 +7,14 @@ import {
   Paperclip,
   MessageSquare,
   BookOpen,
+  Volume2,
+  VolumeX,
+  Trash2,
 } from 'lucide-react';
-import {
-  CONVERSATION_HISTORY,
-  INITIAL_CHAT_MESSAGES,
-  TEXTBOOKS,
-  LANGUAGES,
-} from '../data/unnatiData';
+import { INITIAL_CHAT_MESSAGES, TEXTBOOKS, LANGUAGES } from '../data/unnatiData';
+import { generateDoubtAnswer } from '../services/aiService';
+import { STORAGE_KEYS, loadJSON, saveJSON } from '../services/storageService';
+import { speakText, stopSpeaking } from '../services/voiceService';
 
 const SUGGESTED_PROMPTS = [
   'Explain a difficult concept',
@@ -23,107 +24,151 @@ const SUGGESTED_PROMPTS = [
   'Help me solve an exercise',
 ];
 
-function generateTutorReply(prompt, language, subject) {
-  const lower = prompt.toLowerCase();
-  if (language === 'Marathi') {
-    return {
-      heading: 'नक्की! सोप्या मराठीत समजून घेऊया:',
-      text: `तुमचा प्रश्न ("${prompt}") ${subject} विषयातील एका महत्त्वाच्या संकल्पनेशी संबंधित आहे. दैनंदिन उदाहरणासह समजल्यास तो लक्षात ठेवणे खूप सोपे होते.`,
-      bullets: [
-        '१. मुख्य संकल्पना आधी एका वाक्यात समजून घ्या.',
-        '२. घरातील किंवा शाळेतील एखाद्या उदाहरणाशी जोडा.',
-        '३. परीक्षेसाठी महत्त्वाची सूत्रे आणि व्याख्या अधोरेखित करा.',
-      ],
-      citation: `Source: ${subject} Balbharati Textbook • Class 8`,
-    };
-  }
-  if (language === 'Hindi') {
-    return {
-      heading: 'बिल्कुल! इसे आसान हिन्दी में समझते हैं:',
-      text: `आपका प्रश्न ("${prompt}") ${subject} की एक महत्वपूर्ण अवधारणा से जुड़ा है। इसे छोटे-छोटे चरणों में समझें:`,
-      bullets: [
-        '1. सबसे पहले परिभाषा को अपने शब्दों में समझें।',
-        '2. इसे रोज़मर्रा के किसी उदाहरण से जोड़ें।',
-        '3. अभ्यास के लिए एक छोटा प्रश्न हल करें।',
-      ],
-      citation: `Source: ${subject} Balbharati Textbook • Class 8`,
-    };
-  }
-  if (lower.includes('story')) {
-    return {
-      heading: 'Here’s a short story to remember this easily:',
-      text: 'Imagine a bustling village road where electrons are bicycle riders carrying lamps to every house. On a wide copper road, they ride effortlessly. On a rocky nichrome road, they pedal hard and warm up the whole street—just like an electric iron!',
-      bullets: [
-        'Riders = Free electrons (Electric current)',
-        'Rocky road = Electrical resistance',
-        'Warm street = Heat energy produced',
-      ],
-      citation: `Source: ${subject} Balbharati • Chapter 4, Page 28`,
-    };
-  }
-  if (lower.includes('example')) {
-    return {
-      heading: 'Real-life examples from around your home:',
-      text: 'Textbook ideas show up everywhere once you notice them:',
-      bullets: [
-        'Electric toaster & iron coils glow red-hot due to high resistance.',
-        'Copper charger cables have low resistance so they stay cool while charging.',
-        'Dry cells inside wall clocks maintain steady potential difference.',
-      ],
-      citation: `Source: ${subject} Balbharati • Chapter 4, Page 28`,
-    };
-  }
-  return {
-    heading: 'Step-by-step explanation:',
-    text: `Great question! Let’s break down “${prompt}” in a clear, exam-friendly way:`,
-    bullets: [
-      'Core idea: Electric current is the directed flow of free electrons through a conductor.',
-      'Formula: I = Q / t (where I is current in Amperes, Q is charge, and t is time).',
-      'Tip: Always write the SI unit clearly to earn full marks in board exams.',
+const DEFAULT_CONVERSATIONS = [
+  {
+    id: 'c1',
+    title: 'Understanding Resistance',
+    subject: 'Science',
+    bookId: 'sci-8',
+    group: 'Today',
+    messages: INITIAL_CHAT_MESSAGES,
+  },
+  {
+    id: 'c2',
+    title: 'Solving Linear Equations',
+    subject: 'Mathematics',
+    bookId: 'math-8',
+    group: 'Yesterday',
+    messages: [
+      {
+        id: 'm-math-1',
+        role: 'student',
+        text: 'How do I solve 2x + 3 = 11?',
+      },
+      {
+        id: 'm-math-2',
+        role: 'ai',
+        heading: 'Step-by-step equation solution:',
+        text: 'Keep the equation balanced like a weighing scale:',
+        bullets: [
+          'Subtract 3 from both sides: 2x = 8',
+          'Divide both sides by 2: x = 4',
+          'Check: 2(4) + 3 = 11 ✓',
+        ],
+        citation: 'Source: Mathematics Balbharati • Class 8, Chapter 4',
+      },
     ],
-    citation: `Source: ${subject} Balbharati • Class 8, Chapter 4`,
-  };
-}
+  },
+];
 
 export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
-  const [selectedBookId, setSelectedBookId] = useState('sci-8');
-  const [activeConvId, setActiveConvId] = useState('c1');
-  const [messages, setMessages] = useState(INITIAL_CHAT_MESSAGES);
+  const [conversations, setConversations] = useState(() =>
+    loadJSON(STORAGE_KEYS.chats, DEFAULT_CONVERSATIONS)
+  );
+  const [activeConvId, setActiveConvId] = useState(() => conversations[0]?.id || 'c1');
   const [input, setInput] = useState('');
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
   const endRef = useRef(null);
 
-  const activeBook = TEXTBOOKS.find((b) => b.id === selectedBookId) || TEXTBOOKS[0];
+  const activeConv =
+    conversations.find((c) => c.id === activeConvId) || conversations[0] || DEFAULT_CONVERSATIONS[0];
+  const activeBook = TEXTBOOKS.find((b) => b.id === activeConv.bookId) || TEXTBOOKS[0];
+
+  useEffect(() => {
+    saveJSON(STORAGE_KEYS.chats, conversations);
+  }, [conversations]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [activeConv?.messages?.length]);
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
+
+  const updateActiveConv = (updater) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === activeConv.id ? updater(c) : c))
+    );
+  };
 
   const sendMessage = (textToSend) => {
     const text = (textToSend ?? input).trim();
     if (!text) return;
     const studentMsg = { id: `u-${Date.now()}`, role: 'student', text };
-    const reply = generateTutorReply(text, user.language, activeBook.subject);
+    const reply = generateDoubtAnswer({
+      question: text,
+      language: user.language,
+      subject: activeBook.subject,
+      page: 28,
+    });
     const aiMsg = { id: `a-${Date.now() + 1}`, role: 'ai', ...reply };
-    setMessages((prev) => [...prev, studentMsg, aiMsg]);
+
+    updateActiveConv((c) => ({
+      ...c,
+      title: c.messages.length <= 1 ? text.slice(0, 32) : c.title,
+      messages: [...c.messages, studentMsg, aiMsg],
+    }));
     setInput('');
   };
 
   const handleNewChat = () => {
-    setMessages([
-      {
-        id: `init-${Date.now()}`,
-        role: 'ai',
-        heading: `Hello ${user.firstName}! Ready for a fresh topic?`,
-        text: `I’m connected to your ${activeBook.title} (${user.standard}) textbook. Ask anything in ${user.language}!`,
-        citation: `Context: ${activeBook.subject} • ${user.standard}`,
-      },
-    ]);
+    const id = `c-${Date.now()}`;
+    const newConv = {
+      id,
+      title: 'New Study Chat',
+      subject: activeBook.subject,
+      bookId: activeBook.id,
+      group: 'Today',
+      messages: [
+        {
+          id: `init-${Date.now()}`,
+          role: 'ai',
+          heading: `Hello ${user.firstName}! Ready for a fresh topic?`,
+          text: `I’m connected to your ${activeBook.title} (${user.standard}) textbook. Ask anything in ${user.language}!`,
+          citation: `Context: ${activeBook.subject} • ${user.standard}`,
+        },
+      ],
+    };
+    setConversations((prev) => [newConv, ...prev]);
+    setActiveConvId(id);
   };
+
+  const handleDeleteConv = (id, e) => {
+    e.stopPropagation();
+    setConversations((prev) => {
+      const remaining = prev.filter((c) => c.id !== id);
+      if (remaining.length === 0) return DEFAULT_CONVERSATIONS;
+      if (activeConvId === id) setActiveConvId(remaining[0].id);
+      return remaining;
+    });
+  };
+
+  const handleSwitchBook = (bookId) => {
+    const book = TEXTBOOKS.find((b) => b.id === bookId) || TEXTBOOKS[0];
+    updateActiveConv((c) => ({ ...c, bookId: book.id, subject: book.subject }));
+  };
+
+  const handleToggleSpeak = (msg) => {
+    if (speakingMsgId === msg.id) {
+      stopSpeaking();
+      setSpeakingMsgId(null);
+      return;
+    }
+    const text = `${msg.heading || ''} ${msg.text || ''} ${(msg.bullets || []).join('. ')}`;
+    speakText(text, user.language, {
+      onStart: () => setSpeakingMsgId(msg.id),
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
+  };
+
+  const groups = Array.from(new Set(conversations.map((c) => c.group || 'Today')));
 
   return (
     <div className="unnati-card overflow-hidden flex min-h-[calc(100vh-140px)] max-h-[820px] animate-fade-up">
       {/* Left History Sidebar */}
-      <aside className="hidden md:flex md:w-[252px] md:shrink-0 border-r border-border bg-surface-low flex-col p-3.5">
+      <aside className="hidden md:flex md:w-[260px] md:shrink-0 border-r border-border bg-surface-low flex-col p-3.5">
         <button
           type="button"
           onClick={handleNewChat}
@@ -134,35 +179,42 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
         </button>
 
         <div className="mt-5 space-y-5 overflow-y-auto flex-1">
-          {CONVERSATION_HISTORY.map((group) => (
-            <div key={group.group}>
+          {groups.map((group) => (
+            <div key={group}>
               <p className="text-[11px] font-bold uppercase tracking-wider text-text-secondary px-2 mb-1.5">
-                {group.group}
+                {group}
               </p>
               <div className="space-y-1">
-                {group.items.map((item) => {
-                  const active = activeConvId === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveConvId(item.id)}
-                      className={`w-full text-left px-2.5 py-2 rounded-[10px] flex items-start gap-2.5 transition-colors ${
-                        active
-                          ? 'bg-light-green text-primary'
-                          : 'text-text-secondary hover:bg-background hover:text-text-primary'
-                      }`}
-                    >
-                      <MessageSquare className="w-4 h-4 mt-0.5 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold truncate">{item.title}</p>
-                        <p className="text-[11px] opacity-80 truncate">
-                          {item.subject} • {item.chapter}
-                        </p>
+                {conversations
+                  .filter((c) => (c.group || 'Today') === group)
+                  .map((item) => {
+                    const active = activeConv.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => setActiveConvId(item.id)}
+                        className={`w-full text-left px-2.5 py-2 rounded-[10px] flex items-start gap-2.5 cursor-pointer group transition-colors ${
+                          active
+                            ? 'bg-light-green text-primary'
+                            : 'text-text-secondary hover:bg-background hover:text-text-primary'
+                        }`}
+                      >
+                        <MessageSquare className="w-4 h-4 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold truncate">{item.title}</p>
+                          <p className="text-[11px] opacity-80 truncate">{item.subject}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteConv(item.id, e)}
+                          aria-label="Delete conversation"
+                          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 hover:text-red-700 transition-opacity"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    </button>
-                  );
-                })}
+                    );
+                  })}
               </div>
             </div>
           ))}
@@ -182,7 +234,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
                 Unnati AI Tutor
               </h2>
               <p className="text-[12px] text-text-secondary truncate">
-                Your personal companion for understanding every concept.
+                Your conversations are saved automatically on this device.
               </p>
             </div>
           </div>
@@ -192,9 +244,9 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               <BookOpen className="w-3.5 h-3.5 text-primary absolute left-2.5 pointer-events-none" />
               <select
                 aria-label="Switch textbook context"
-                value={selectedBookId}
-                onChange={(e) => setSelectedBookId(e.target.value)}
-                className="h-9 pl-8 pr-6 rounded-[10px] border border-border bg-background text-[12.5px] font-semibold text-text-primary focus:outline-none focus:border-primary"
+                value={activeBook.id}
+                onChange={(e) => handleSwitchBook(e.target.value)}
+                className="h-9 py-0 leading-9 pl-8 pr-6 rounded-[10px] border border-border bg-background text-[12.5px] font-semibold text-text-primary focus:outline-none focus:border-primary"
               >
                 {TEXTBOOKS.slice(0, 3).map((b) => (
                   <option key={b.id} value={b.id}>
@@ -216,7 +268,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
 
         {/* Conversation Messages */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-background/40">
-          {messages.map((msg) => (
+          {activeConv.messages.map((msg) => (
             <div
               key={msg.id}
               className={`flex ${msg.role === 'student' ? 'justify-end' : 'justify-start'}`}
@@ -238,11 +290,32 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
                       ))}
                     </ul>
                   )}
-                  {msg.citation && (
-                    <p className="text-[11.5px] font-semibold text-text-secondary pt-2 border-t border-border/70">
-                      {msg.citation}
-                    </p>
-                  )}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/70">
+                    {msg.citation && (
+                      <p className="text-[11.5px] font-semibold text-text-secondary">
+                        {msg.citation}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSpeak(msg)}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold transition-colors shrink-0 ${
+                        speakingMsgId === msg.id
+                          ? 'bg-primary text-white'
+                          : 'text-primary hover:bg-light-green'
+                      }`}
+                    >
+                      {speakingMsgId === msg.id ? (
+                        <>
+                          <VolumeX className="w-3.5 h-3.5" /> Stop
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5" /> Listen
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -250,7 +323,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
           <div ref={endRef} />
 
           {/* Suggested Prompts */}
-          {messages.length <= 2 && (
+          {activeConv.messages.length <= 2 && (
             <div className="pt-2">
               <p className="text-[12px] font-bold text-text-secondary mb-2">Suggested prompts</p>
               <div className="flex flex-wrap gap-2">
@@ -271,7 +344,6 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
 
         {/* Message Composer */}
         <div className="p-3.5 sm:p-4 border-t border-border bg-surface space-y-2.5">
-          {/* Language Switcher Pills */}
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5">
               <span className="text-[11.5px] font-semibold text-text-secondary mr-1">Reply in:</span>
@@ -294,7 +366,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               })}
             </div>
             <span className="text-[11px] font-medium text-text-secondary">
-              {activeBook.subject} • {user.standard} • Chapter 4
+              {activeBook.subject} • {user.standard}
             </span>
           </div>
 

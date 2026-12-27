@@ -37,7 +37,7 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
         </div>
         <div>
           <p className="text-[9px] font-bold tracking-wider text-white/80 uppercase">{standard}</p>
-          <p className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-2">{title}</p>
+          <p className="text-[10px] font-bold leading-tight mt-0.5 break-words">{title}</p>
         </div>
       </div>
     );

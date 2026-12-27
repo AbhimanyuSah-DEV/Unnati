@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Mic,
   MicOff,
@@ -7,8 +7,17 @@ import {
   MessageSquare,
   FileText,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 import { LANGUAGES, VOICE_SAMPLES } from '../data/unnatiData';
+import { generateDoubtAnswer } from '../services/aiService';
+import {
+  isRecognitionSupported,
+  isTtsSupported,
+  startListening,
+  speakText,
+  stopSpeaking,
+} from '../services/voiceService';
 
 const STATE_CONFIG = {
   IDLE: {
@@ -24,7 +33,7 @@ const STATE_CONFIG = {
   THINKING: {
     label: 'Let me think...',
     badge: 'Thinking',
-    sub: 'Checking your Balbharati Class 8 Science chapter.',
+    sub: 'Checking your Balbharati Class 8 textbook.',
   },
   SPEAKING: {
     label: "Here's your explanation...",
@@ -34,27 +43,100 @@ const STATE_CONFIG = {
 };
 
 export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
-  const [voiceState, setVoiceState] = useState('LISTENING');
+  const sample = VOICE_SAMPLES[user.language] || VOICE_SAMPLES.Marathi;
+  const [voiceState, setVoiceState] = useState('IDLE');
   const [muted, setMuted] = useState(false);
   const [showTranscript, setShowTranscript] = useState(true);
+  const [studentLine, setStudentLine] = useState(sample.student);
+  const [aiLine, setAiLine] = useState(sample.ai);
+  const recRef = useRef(null);
 
-  const sample = VOICE_SAMPLES[user.language] || VOICE_SAMPLES.Marathi;
+  const liveMicAvailable = isRecognitionSupported();
+  const ttsAvailable = isTtsSupported();
   const cfg = STATE_CONFIG[voiceState];
 
-  // Auto-cycle demo flow when started from IDLE
+  // Refresh default sample transcript when language changes while idle
   useEffect(() => {
-    if (voiceState === 'THINKING') {
-      const t = setTimeout(() => setVoiceState('SPEAKING'), 1600);
-      return () => clearTimeout(t);
+    const next = VOICE_SAMPLES[user.language] || VOICE_SAMPLES.Marathi;
+    setStudentLine(next.student);
+    setAiLine(next.ai);
+    stopSpeaking();
+    recRef.current?.stop?.();
+    setVoiceState('IDLE');
+  }, [user.language]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      recRef.current?.stop?.();
+    };
+  }, []);
+
+  const speakExplanation = (text) => {
+    if (muted) {
+      setVoiceState('SPEAKING');
+      setTimeout(() => setVoiceState('IDLE'), 2200);
+      return;
     }
-    return undefined;
-  }, [voiceState]);
+    setVoiceState('SPEAKING');
+    const started = speakText(text, user.language, {
+      onEnd: () => setVoiceState('IDLE'),
+      onError: () => setVoiceState('IDLE'),
+    });
+    if (!started) {
+      setTimeout(() => setVoiceState('IDLE'), 2500);
+    }
+  };
+
+  const respondToQuery = (spokenText) => {
+    setStudentLine(spokenText);
+    setVoiceState('THINKING');
+    setTimeout(() => {
+      const reply = generateDoubtAnswer({
+        question: spokenText,
+        language: user.language,
+        subject: 'Science',
+        page: 28,
+      });
+      const combined = `${reply.heading} ${reply.text} ${reply.bullets?.[0] || ''}`;
+      setAiLine(combined);
+      speakExplanation(combined);
+    }, 900);
+  };
+
+  const beginListening = () => {
+    stopSpeaking();
+    setVoiceState('LISTENING');
+    if (liveMicAvailable && !muted) {
+      recRef.current = startListening(user.language, {
+        onResult: (transcript) => {
+          respondToQuery(transcript);
+        },
+        onError: () => {
+          // Graceful fallback to simulated sample if mic permission denied
+          respondToQuery(sample.student);
+        },
+        onEnd: () => {
+          setVoiceState((prev) => (prev === 'LISTENING' ? 'IDLE' : prev));
+        },
+      });
+    } else {
+      // Smooth interactive demo cycle when SpeechRecognition isn't available
+      setTimeout(() => {
+        respondToQuery(sample.student);
+      }, 1500);
+    }
+  };
+
+  const stopAll = () => {
+    stopSpeaking();
+    recRef.current?.stop?.();
+    setVoiceState('IDLE');
+  };
 
   const handlePrimaryTap = () => {
-    if (voiceState === 'IDLE') setVoiceState('LISTENING');
-    else if (voiceState === 'LISTENING') setVoiceState('THINKING');
-    else if (voiceState === 'THINKING') setVoiceState('SPEAKING');
-    else setVoiceState('IDLE');
+    if (voiceState === 'IDLE') beginListening();
+    else stopAll();
   };
 
   return (
@@ -62,10 +144,16 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
       <div className="w-full max-w-2xl text-center space-y-6">
         {/* Heading */}
         <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-green text-primary text-[12px] font-bold mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Science → Chapter 4 → Current Electricity</span>
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-green text-primary text-[12px] font-bold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Science → Chapter 4 → Current Electricity</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface border border-border text-[11px] font-semibold text-text-secondary">
+              <Volume2 className="w-3 h-3 text-primary" />
+              {liveMicAvailable && ttsAvailable ? 'Live Voice Enabled' : 'Interactive Demo Mode'}
+            </span>
+          </div>
           <h2 className="text-[32px] sm:text-[40px] font-extrabold tracking-tight text-text-primary leading-tight">
             Talk to Unnati
           </h2>
@@ -75,9 +163,8 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
         </div>
 
         {/* Central Animated Circular Microphone */}
-        <div className="py-6 flex flex-col items-center justify-center relative">
+        <div className="py-5 flex flex-col items-center justify-center relative">
           <div className="relative flex items-center justify-center w-56 h-56 sm:w-64 sm:h-64">
-            {/* Soft animated rings */}
             {(voiceState === 'LISTENING' || voiceState === 'SPEAKING') && !muted && (
               <>
                 <span className="absolute inset-0 rounded-full bg-primary/15 animate-soft-ring" />
@@ -88,14 +175,16 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
               </>
             )}
             {voiceState === 'THINKING' && (
-              <span className="absolute inset-5 rounded-full border-4 border-dashed border-primary/40 animate-spin" style={{ animationDuration: '7s' }} />
+              <span
+                className="absolute inset-5 rounded-full border-4 border-dashed border-primary/40 animate-spin"
+                style={{ animationDuration: '7s' }}
+              />
             )}
 
-            {/* Main Circular Mic Button */}
             <button
               type="button"
               onClick={handlePrimaryTap}
-              aria-label={`Voice state: ${voiceState}. Tap to advance.`}
+              aria-label={`Voice state: ${voiceState}. Tap to start or stop.`}
               className={`relative z-10 w-36 h-36 sm:w-40 sm:h-40 rounded-full flex flex-col items-center justify-center text-white shadow-elevated transition-all duration-200 ${
                 muted
                   ? 'bg-text-secondary'
@@ -124,7 +213,11 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
                 <span
                   key={i}
                   className={`w-1.5 rounded-full transition-all duration-200 ${
-                    active ? 'bg-primary wave-bar' : voiceState === 'THINKING' ? 'bg-amber-accent animate-pulse' : 'bg-border'
+                    active
+                      ? 'bg-primary wave-bar'
+                      : voiceState === 'THINKING'
+                      ? 'bg-amber-accent animate-pulse'
+                      : 'bg-border'
                   }`}
                   style={{
                     height: active ? `${Math.max(10, (baseHeights[i] / 100) * 38)}px` : '8px',
@@ -135,7 +228,6 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
             })}
           </div>
 
-          {/* State Label */}
           <p className="mt-4 text-[20px] font-bold text-primary">{cfg.label}</p>
           <p className="text-[13px] text-text-secondary mt-0.5">{cfg.sub}</p>
 
@@ -145,7 +237,10 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
               <button
                 key={st}
                 type="button"
-                onClick={() => setVoiceState(st)}
+                onClick={() => {
+                  stopSpeaking();
+                  setVoiceState(st);
+                }}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors ${
                   voiceState === st
                     ? 'bg-primary text-white'
@@ -162,7 +257,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
         <div className="unnati-card p-3 sm:p-4 inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
           <button
             type="button"
-            onClick={() => setVoiceState(voiceState === 'IDLE' ? 'LISTENING' : 'IDLE')}
+            onClick={handlePrimaryTap}
             className="unnati-btn-primary h-10 px-4 text-[13px]"
           >
             {voiceState === 'IDLE' ? (
@@ -180,7 +275,10 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
 
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={() => {
+              if (!muted) stopSpeaking();
+              setMuted((m) => !m);
+            }}
             className={`h-10 px-3.5 rounded-[12px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
               muted
                 ? 'bg-amber-soft border-amber-accent text-amber-dark'
@@ -193,7 +291,7 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
 
           <button
             type="button"
-            onClick={() => setVoiceState('SPEAKING')}
+            onClick={() => speakExplanation(aiLine)}
             className="h-10 px-3.5 rounded-[12px] border border-border bg-surface text-text-primary hover:border-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
@@ -251,13 +349,13 @@ export function VoiceAssistantPage({ user, onLanguageChange, onOpenTutor }) {
                 <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-background border border-border text-text-secondary shrink-0 mt-0.5">
                   Student
                 </span>
-                <p className="text-text-primary font-medium">{sample.student}</p>
+                <p className="text-text-primary font-medium">{studentLine}</p>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-light-green text-primary shrink-0 mt-0.5">
                   Unnati
                 </span>
-                <p className="text-text-primary leading-relaxed">{sample.ai}</p>
+                <p className="text-text-primary leading-relaxed">{aiLine}</p>
               </div>
             </div>
           </div>

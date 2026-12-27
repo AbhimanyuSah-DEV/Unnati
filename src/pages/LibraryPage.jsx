@@ -5,7 +5,7 @@ import { TEXTBOOKS } from '../data/unnatiData';
 
 const SUBJECT_TABS = ['All', 'Science', 'Mathematics', 'English'];
 
-export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', onOpenReader }) {
+export function LibraryPage({ user, readingProgress = {}, initialSubject = 'All', globalSearch = '', onOpenReader }) {
   const [activeSubject, setActiveSubject] = useState(initialSubject);
   const [mediumFilter, setMediumFilter] = useState('All');
   const [localSearch, setLocalSearch] = useState(globalSearch);
@@ -99,7 +99,7 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
             aria-label="Filter by medium"
             value={mediumFilter}
             onChange={(e) => setMediumFilter(e.target.value)}
-            className="h-10 px-3 rounded-[12px] border border-border bg-surface text-[13px] font-semibold text-text-primary focus:outline-none focus:border-primary"
+            className="h-10 py-0 leading-10 px-3 rounded-[12px] border border-border bg-surface text-[13px] font-semibold text-text-primary focus:outline-none focus:border-primary"
           >
             <option value="All">All Mediums</option>
             <option value="English">English</option>
@@ -116,11 +116,15 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
             <span>Recently Opened</span>
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {recentBooks.map((book) => (
+            {recentBooks.map((book) => {
+              const live = readingProgress[book.id];
+              const shownPage = live?.page ?? book.lastVisitedPage;
+              const shownPct = live?.progress ?? book.progress;
+              return (
               <button
                 key={book.id}
                 type="button"
-                onClick={() => onOpenReader(book.id, book.lastVisitedPage)}
+                onClick={() => onOpenReader(book.id, shownPage)}
                 className="unnati-card unnati-card-hover p-3.5 flex items-center gap-3.5 text-left"
               >
                 <BookCover
@@ -135,17 +139,18 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
                   <span className="text-[11px] font-bold text-primary">{book.subject}</span>
                   <h3 className="text-[15px] font-bold text-text-primary truncate">{book.title}</h3>
                   <p className="text-[12px] text-text-secondary">
-                    Page {book.lastVisitedPage} of {book.totalPages}
+                    Page {shownPage} of {book.totalPages}
                   </p>
                   <div className="mt-2 h-1.5 rounded-full bg-border overflow-hidden">
                     <div
                       className="h-full rounded-full bg-primary"
-                      style={{ width: `${book.progress}%` }}
+                      style={{ width: `${shownPct}%` }}
                     />
                   </div>
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -180,7 +185,10 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredBooks.map((book) => (
+            {filteredBooks.map((book) => {
+              const livePct = readingProgress[book.id]?.progress ?? book.progress;
+              const livePage = readingProgress[book.id]?.page ?? book.lastVisitedPage;
+              return (
               <div
                 key={book.id}
                 className="unnati-card unnati-card-hover p-3.5 flex flex-col justify-between"
@@ -218,12 +226,12 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-[11.5px] font-semibold mb-1">
                         <span className="text-text-secondary">Reading progress</span>
-                        <span className="text-primary font-bold tabular-nums">{book.progress}%</span>
+                        <span className="text-primary font-bold tabular-nums">{livePct}%</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-border overflow-hidden">
                         <div
                           className="h-full rounded-full bg-primary"
-                          style={{ width: `${book.progress}%` }}
+                          style={{ width: `${livePct}%` }}
                         />
                       </div>
                     </div>
@@ -232,14 +240,15 @@ export function LibraryPage({ user, initialSubject = 'All', globalSearch = '', o
 
                 <button
                   type="button"
-                  onClick={() => onOpenReader(book.id, book.lastVisitedPage)}
+                  onClick={() => onOpenReader(book.id, livePage)}
                   className="unnati-btn-primary w-full h-10 mt-4 text-[13.5px]"
                 >
                   <BookOpen className="w-4 h-4" />
                   <span>Open Textbook</span>
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

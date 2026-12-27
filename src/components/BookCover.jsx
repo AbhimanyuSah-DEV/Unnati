@@ -1,7 +1,8 @@
 import React from 'react';
 import { FlaskConical, Calculator, BookOpenText } from 'lucide-react';
 
-export function BookCover({ subject, title, standard, medium, compact = false, coverColor }) {
+export function BookCover({ subject, title, standard, medium, compact = false, coverColor, board }) {
+  const pubLabel = board === 'CBSE' ? 'NCERT' : 'Balbharati';
   const palette = {
     Science: {
       bg: coverColor || '#176B50',
@@ -58,7 +59,7 @@ export function BookCover({ subject, title, standard, medium, compact = false, c
       </div>
       <div className="relative z-10 flex items-end justify-between gap-2">
         <div>
-          <p className="text-[11px] font-medium text-white/75">{standard} • Balbharati</p>
+          <p className="text-[11px] font-medium text-white/75">{standard} • {pubLabel}</p>
           <h4 className="text-[17px] font-bold leading-snug mt-0.5">{title}</h4>
         </div>
         <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">

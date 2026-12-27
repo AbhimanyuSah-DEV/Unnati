@@ -1,4 +1,6 @@
 // Realistic Maharashtra State Board (Balbharati) sample data for UNNATI
+// Textbook catalogue & verified chapter mappings live in ./catalogue.js
+import { OFFICIAL_CATALOGUE, CATALOGUE_BOARDS } from './catalogue';
 
 export const LANGUAGES = [
   { code: 'English', native: 'English', short: 'EN' },
@@ -7,8 +9,12 @@ export const LANGUAGES = [
 ];
 
 export const BOARDS = [
-  { id: 'msb', name: 'Maharashtra State Board', desc: 'Official Balbharati prescribed textbooks', available: true },
-  { id: 'cbse', name: 'CBSE (NCERT)', desc: 'Coming soon', available: false },
+  ...CATALOGUE_BOARDS.map((b) => ({
+    id: b.id,
+    name: b.name,
+    desc: b.publisher,
+    available: b.available,
+  })),
   { id: 'icse', name: 'ICSE', desc: 'Coming soon', available: false },
 ];
 
@@ -26,148 +32,7 @@ export const DEFAULT_USER = {
   onboardingComplete: true,
 };
 
-export const TEXTBOOKS = [
-  {
-    id: 'sci-8',
-    title: 'General Science',
-    subtitle: 'Science and Technology — Class 8',
-    subject: 'Science',
-    medium: 'English',
-    standard: 'Class 8',
-    chaptersCount: 19,
-    completedChapters: 6,
-    totalPages: 45,
-    lastVisitedPage: 28,
-    progress: 62,
-    coverColor: '#176B50',
-    coverAccent: '#DDF2E7',
-    coverPattern: 'science',
-    publisher: 'Balbharati, Pune',
-    sourceUrl: 'https://ebooks.ebalbharati.in/',
-    pdfUrl: '/textbooks/class-8/science.pdf',
-    fileSize: '8.4 MB',
-    recentlyOpened: true,
-    activeChapterId: 'ch-4',
-    chapters: [
-      {
-        id: 'ch-1',
-        number: 1,
-        title: 'Living World',
-        completed: true,
-        pages: [1, 2, 3],
-        subtopics: ['1.1 Biodiversity', '1.2 Five Kingdom Classification', '1.3 Microbes'],
-      },
-      {
-        id: 'ch-2',
-        number: 2,
-        title: 'Health and Diseases',
-        completed: true,
-        pages: [10, 11],
-        subtopics: ['2.1 Infectious Diseases', '2.2 Non-infectious Diseases', '2.3 Prevention'],
-      },
-      {
-        id: 'ch-3',
-        number: 3,
-        title: 'Force and Pressure',
-        completed: true,
-        pages: [18, 19],
-        subtopics: ['3.1 Contact Forces', '3.2 Atmospheric Pressure', '3.3 Buoyancy'],
-      },
-      {
-        id: 'ch-4',
-        number: 4,
-        title: 'Current Electricity',
-        completed: false,
-        pages: [26, 27, 28, 29],
-        subtopics: ['4.1 Electric Current', '4.2 Potential Difference', '4.3 Dry Cell & Circuits'],
-      },
-      {
-        id: 'ch-5',
-        number: 5,
-        title: 'Inside the Atom',
-        completed: false,
-        pages: [34, 35],
-        subtopics: ['5.1 Dalton’s Theory', '5.2 Thomson & Rutherford Models'],
-      },
-    ],
-  },
-  {
-    id: 'math-8',
-    title: 'Mathematics',
-    subtitle: 'Mathematics — Class 8 (Balbharati)',
-    subject: 'Mathematics',
-    medium: 'English',
-    standard: 'Class 8',
-    chaptersCount: 17,
-    completedChapters: 8,
-    totalPages: 64,
-    lastVisitedPage: 34,
-    progress: 48,
-    coverColor: '#1E4E8C',
-    coverAccent: '#E8F1FF',
-    coverPattern: 'math',
-    publisher: 'Balbharati, Pune',
-    sourceUrl: 'https://ebooks.ebalbharati.in/',
-    pdfUrl: '/textbooks/class-8/maths.pdf',
-    fileSize: '4.5 MB',
-    recentlyOpened: true,
-    activeChapterId: 'm-ch-4',
-    chapters: [
-      { id: 'm-ch-1', number: 1, title: 'Rational and Irrational Numbers', completed: true, pages: [1], subtopics: ['Number Line', 'Comparison'] },
-      { id: 'm-ch-2', number: 2, title: 'Parallel Lines and Transversal', completed: true, pages: [12], subtopics: ['Corresponding Angles', 'Alternate Angles'] },
-      { id: 'm-ch-3', number: 3, title: 'Indices and Cube Root', completed: true, pages: [22], subtopics: ['Laws of Indices', 'Cube Roots'] },
-      { id: 'm-ch-4', number: 4, title: 'Linear Equations in One Variable', completed: false, pages: [34], subtopics: ['Solving Equations', 'Word Problems'] },
-    ],
-  },
-  {
-    id: 'eng-8',
-    title: 'English Balbharati',
-    subtitle: 'English — Class 8 (First Language)',
-    subject: 'English',
-    medium: 'English',
-    standard: 'Class 8',
-    chaptersCount: 12,
-    completedChapters: 9,
-    totalPages: 52,
-    lastVisitedPage: 41,
-    progress: 75,
-    coverColor: '#5B3A8C',
-    coverAccent: '#F2EAFE',
-    coverPattern: 'english',
-    publisher: 'Balbharati, Pune',
-    sourceUrl: 'https://ebooks.ebalbharati.in/',
-    recentlyOpened: true,
-    activeChapterId: 'e-ch-3',
-    chapters: [
-      { id: 'e-ch-1', number: 1, title: 'A Time to Believe', completed: true, pages: [1], subtopics: ['Poem', 'Appreciation'] },
-      { id: 'e-ch-2', number: 2, title: 'Dick Whittington and his Cat', completed: true, pages: [14], subtopics: ['Prose', 'Vocabulary'] },
-      { id: 'e-ch-3', number: 3, title: 'The Pilgrim', completed: false, pages: [41], subtopics: ['Poem', 'Figures of Speech'] },
-    ],
-  },
-  {
-    id: 'sci-8-mr',
-    title: 'सामान्य विज्ञान (मराठी)',
-    subtitle: 'General Science — Class 8 (Semi-English / Marathi)',
-    subject: 'Science',
-    medium: 'Marathi',
-    standard: 'Class 8',
-    chaptersCount: 19,
-    completedChapters: 2,
-    totalPages: 45,
-    lastVisitedPage: 10,
-    progress: 18,
-    coverColor: '#11563F',
-    coverAccent: '#DDF2E7',
-    coverPattern: 'science',
-    publisher: 'Balbharati, Pune',
-    recentlyOpened: false,
-    activeChapterId: 'ch-1',
-    chapters: [
-      { id: 'mr-ch-1', number: 1, title: 'सजीव सृष्टी व सूक्ष्मजीवांचे वर्गीकरण', completed: true, pages: [1], subtopics: ['जैवविविधता'] },
-      { id: 'mr-ch-2', number: 2, title: 'आरोग्य व रोग', completed: false, pages: [10], subtopics: ['संसर्गजन्य रोग'] },
-    ],
-  },
-];
+export const TEXTBOOKS = OFFICIAL_CATALOGUE;
 
 export const SUBJECT_CARDS = [
   {

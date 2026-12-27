@@ -33,6 +33,11 @@ import {
   Quote,
 } from 'lucide-react';
 import { TEXTBOOKS, READER_PAGES, LANGUAGES } from '../data/unnatiData';
+import {
+  getChapterForPdfPage,
+  pdfToPrintedPage,
+  formatPageBadge,
+} from '../data/catalogue';
 import { PdfViewer } from '../components/PdfViewer';
 import { loadBookmarks, saveBookmarks } from '../services/storageService';
 import { getPageExplanation, generateDoubtAnswer } from '../services/aiService';
@@ -112,6 +117,17 @@ export function ReaderPage({
     setPage(clamped);
   };
 
+  const handleDocLoaded = (n) => {
+    setTotalPages((prev) => (prev === n ? prev : n));
+    setPage((prev) => (prev > n ? 1 : prev));
+  };
+
+  const handleSearchDone = (results) => {
+    setSearching(false);
+    setSearchResults(results);
+    if (results[0]) jumpToPage(results[0].page);
+  };
+
   // Keyboard shortcuts: Left/Right page turn, +/- zoom, B bookmark, Esc clear search
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -135,6 +151,9 @@ export function ReaderPage({
   }, [page, totalPages]);
 
   const pageData = READER_PAGES[page] || READER_PAGES[28];
+  const currentChapter = getChapterForPdfPage(book, page);
+  const printedPage = pdfToPrintedPage(book, page);
+  const pageBadge = formatPageBadge(book, page);
   const isBookmarked = bookmarkedPages.includes(page);
 
   const toggleBookmark = () => {
@@ -175,7 +194,7 @@ export function ReaderPage({
         language: user.language,
         subject: book.subject,
         standard: user.standard,
-        page,
+        page: printedPage ?? page,
         selectedQuote: quote,
         mode,
       });
@@ -197,7 +216,7 @@ export function ReaderPage({
         question: prompt || quote.slice(0, 90),
         language: user.language,
         subject: book.subject,
-        page,
+        page: printedPage ?? page,
       });
       setCustomAnswer({
         title: ans.heading,
@@ -283,7 +302,9 @@ export function ReaderPage({
         {/* Context Badge */}
         <div className="px-3 py-2 rounded-[10px] bg-light-green text-on-light-green text-[12px] font-bold flex items-center justify-between gap-2">
           <span className="truncate">
-            {user.standard} → {book.subject} → Page {page}
+            {currentChapter
+              ? `${currentChapter.kind === 'exercise' ? '' : `Ch. ${currentChapter.number}: `}${currentChapter.title} • ${pageBadge}`
+              : `${user.standard} → ${book.subject} • ${pageBadge}`}
           </span>
           {geminiLive && (
             <span className="px-1.5 py-0.5 rounded bg-primary text-white text-[9.5px] font-extrabold uppercase shrink-0">
@@ -371,7 +392,8 @@ export function ReaderPage({
                 ))}
               </ul>
               <p className="text-[11px] font-semibold text-text-secondary pt-2 border-t border-border">
-                {activeResponse.citation || `Source: ${book.subject} Balbharati, Page ${page}.`}
+                {activeResponse.citation ||
+                  `Source: ${book.subject} Balbharati${currentChapter ? ` • ${currentChapter.title}` : ''}, ${pageBadge}.`}
               </p>
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <button
@@ -469,7 +491,8 @@ export function ReaderPage({
               <span className="text-primary font-semibold">{book.title}</span>
             </nav>
             <p className="text-[14.5px] sm:text-[15.5px] font-bold text-text-primary truncate leading-tight">
-              {book.title} — {book.standard} • Page {page} of {totalPages}
+              {book.title} — {pageBadge} of {totalPages}
+              {currentChapter ? ` • ${currentChapter.title}` : ''}
             </p>
           </div>
         </div>
@@ -553,53 +576,51 @@ export function ReaderPage({
         <aside className="hidden lg:flex lg:w-[228px] lg:shrink-0 bg-surface border-r border-border flex-col justify-between p-4 sticky top-[68px] h-[calc(100vh-68px)] overflow-y-auto">
           <div className="space-y-5">
             <div>
-              <h2 className="text-[14px] font-bold text-text-primary mb-2.5">Contents</h2>
-              <ul className="space-y-1">
-                {book.chapters.map((ch) => {
-                  const isActive = ch.id === expandedChapter;
-                  return (
-                    <li key={ch.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExpandedChapter(isActive ? '' : ch.id);
-                          if (ch.pages?.[0]) jumpToPage(ch.pages[0]);
-                        }}
-                        className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-[10px] text-left text-[13px] transition-colors ${
-                          isActive
-                            ? 'bg-light-green text-primary font-bold'
-                            : 'text-text-secondary hover:bg-background hover:text-text-primary font-medium'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {ch.number}. {ch.title}
-                        </span>
-                        {ch.completed ? (
-                          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                        ) : isActive ? (
-                          <ChevronDown className="w-4 h-4 shrink-0" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4 shrink-0 opacity-60" />
-                        )}
-                      </button>
-
-                      {isActive && ch.subtopics && (
-                        <ul className="pl-3 mt-1 space-y-1 border-l border-border ml-3">
-                          {ch.subtopics.map((sub, i) => (
-                            <li
-                              key={sub}
-                              onClick={() => jumpToPage((ch.pages?.[0] || 1) + i)}
-                              className="px-2 py-1 text-[12px] rounded cursor-pointer text-text-secondary hover:text-primary transition-colors"
-                            >
-                              {sub}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="flex items-center justify-between mb-2.5">
+                <h2 className="text-[14px] font-bold text-text-primary">Contents</h2>
+                {book.printedPageOffset > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-light-green text-primary">
+                    +{book.printedPageOffset} offset
+                  </span>
+                )}
+              </div>
+              {book.chapters.length === 0 ? (
+                <p className="text-[12px] text-text-secondary px-1">
+                  Chapter map not indexed yet for this PDF. Use page controls or search.
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {book.chapters.map((ch) => {
+                    const isActive = currentChapter?.id === ch.id;
+                    const targetPdfPage = ch.pdfStart ?? ch.pages?.[0] ?? 1;
+                    return (
+                      <li key={ch.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpandedChapter(ch.id);
+                            jumpToPage(targetPdfPage);
+                          }}
+                          className={`w-full flex flex-col items-start gap-0.5 px-2.5 py-2 rounded-[10px] text-left transition-colors ${
+                            isActive
+                              ? 'bg-light-green text-primary font-bold'
+                              : 'text-text-secondary hover:bg-background hover:text-text-primary font-medium'
+                          }`}
+                        >
+                          <span className="text-[12.5px] leading-snug line-clamp-2">
+                            {ch.kind === 'exercise' ? ch.title : `${ch.number}. ${ch.title}`}
+                          </span>
+                          {ch.printedStart && (
+                            <span className="text-[10.5px] opacity-75 tabular-nums font-semibold">
+                              p{ch.printedStart}–{ch.printedEnd} (PDF {ch.pdfStart})
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
 
             <div className="pt-4 border-t border-border">
@@ -618,7 +639,7 @@ export function ReaderPage({
                         className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[12.5px] text-text-secondary hover:bg-background hover:text-primary text-left"
                       >
                         <Bookmark className="w-3.5 h-3.5 text-primary shrink-0" />
-                        <span className="truncate tabular-nums">Page {p}</span>
+                        <span className="truncate tabular-nums">{formatPageBadge(book, p)}</span>
                       </button>
                     </li>
                   ))}
@@ -796,16 +817,9 @@ export function ReaderPage({
               zoom={zoom}
               searchQuery={searchQuery}
               searchTrigger={searchTrigger}
-              onDocLoaded={(n) => {
-                setTotalPages(n);
-                if (page > n) setPage(1);
-              }}
+              onDocLoaded={handleDocLoaded}
               onTextSelected={handleTextSelected}
-              onSearchResults={(results) => {
-                setSearching(false);
-                setSearchResults(results);
-                if (results[0]) jumpToPage(results[0].page);
-              }}
+              onSearchResults={handleSearchDone}
             />
           ) : (
             <article

@@ -83,7 +83,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
   }, [conversations]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [activeConv?.messages?.length]);
 
   useEffect(() => {
@@ -117,6 +117,7 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
         standard: user.standard,
         page: 28,
         mode: 'doubt',
+        history: activeConv.messages,
       });
       setThinking(false);
     }
@@ -408,7 +409,16 @@ export function AiTutorPage({ user, onLanguageChange, onOpenVoice }) {
               })}
             </div>
             <span className="text-[11px] font-medium text-text-secondary">
-              {activeBook.subject} • {user.standard}
+              {geminiLive ? (
+                `${activeBook.subject} • ${user.standard}`
+              ) : (
+                <>
+                  Smart Offline Mode •{' '}
+                  <a href="#profile" className="text-primary font-bold hover:underline">
+                    Connect Gemini Key
+                  </a>
+                </>
+              )}
             </span>
           </div>
 

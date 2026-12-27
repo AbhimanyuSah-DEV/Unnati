@@ -113,6 +113,18 @@ export function generateDoubtAnswer({ question, language = 'English', subject = 
   const lower = q.toLowerCase();
 
   if (language === 'Marathi') {
+    if (lower.includes('photosynthesis') || lower.includes('प्रकाश')) {
+      return {
+        heading: 'प्रकाशसंश्लेषण (Photosynthesis) सोप्या मराठीत:',
+        text: 'हिरव्या वनस्पती सूर्यप्रकाश, पाणी आणि कार्बन डायऑक्साइड वापरून स्वतःचे अन्न (ग्लुकोज) तयार करतात. या क्रियेला प्रकाशसंश्लेषण म्हणतात.',
+        bullets: [
+          'हरितद्रव्य (Chlorophyll) सूर्यप्रकाश शोषून घेते.',
+          'या क्रियेत ऑक्सिजन (O₂) बाहेर पडतो.',
+          'वनस्पतींचे पान हे त्यांचे स्वयंपाकघर मानले जाते!',
+        ],
+        citation: `Source: Science Balbharati • Class 8`,
+      };
+    }
     return {
       heading: 'नक्की! सोप्या मराठीत समजून घेऊया:',
       text: `तुमचा प्रश्न ("${q}") ${subject} विषयातील पान ${page} शी संबंधित आहे. ही संकल्पना छोट्या मुद्द्यांत अशी समजता येईल:`,
@@ -126,6 +138,18 @@ export function generateDoubtAnswer({ question, language = 'English', subject = 
   }
 
   if (language === 'Hindi') {
+    if (lower.includes('photosynthesis') || lower.includes('प्रकाश')) {
+      return {
+        heading: 'प्रकाश संश्लेषण (Photosynthesis) आसान हिन्दी में:',
+        text: 'हरे पौधे सूरज की रोशनी, पानी और कार्बन डाइऑक्साइड की मदद से अपना भोजन (ग्लूकोज़) बनाते हैं। इस प्रक्रिया को प्रकाश संश्लेषण कहते हैं।',
+        bullets: [
+          'क्लोरोफ़िल (हरा रंग) सूर्य का प्रकाश सोखता है।',
+          'इस प्रक्रिया में ऑक्सीजन (O₂) गैस निकलती है।',
+          'पत्तियाँ पौधों की रसोई की तरह काम करती हैं!',
+        ],
+        citation: `Source: Science Balbharati • Class 8`,
+      };
+    }
     return {
       heading: 'बिल्कुल! इसे आसान हिन्दी में समझते हैं:',
       text: `आपका प्रश्न ("${q}") ${subject} के पेज ${page} से जुड़ा है। इसे इन आसान चरणों में समझें:`,
@@ -135,6 +159,85 @@ export function generateDoubtAnswer({ question, language = 'English', subject = 
         'परीक्षा में पूरे अंक पाने के लिए SI मात्रक या चरण साफ़ लिखें।',
       ],
       citation: `Source: ${subject} Balbharati • Class 8, Page ${page}`,
+    };
+  }
+
+  // Smart topic detection for realistic English offline answers
+  if (/^(hi|hello|hey|good morning|good evening)\b/i.test(lower)) {
+    return {
+      heading: 'Hello! Great to study with you today.',
+      text: `Ask me any question from your ${subject} Balbharati textbook, or ask for a story, real-life example, or quick summary!`,
+      bullets: [
+        'Try: “Explain photosynthesis simply”',
+        'Try: “How do I solve 2x + 3 = 11?”',
+        'Try: “Give a real-life example of electrical resistance”',
+      ],
+      citation: `Context: ${subject} Balbharati • Class 8`,
+    };
+  }
+
+  if (lower.includes('photosynthesis')) {
+    return {
+      heading: 'Photosynthesis — How Plants Make Food:',
+      text: 'Green plants use sunlight, water (from roots), and carbon dioxide (from air) to prepare glucose (food) and release oxygen.',
+      bullets: [
+        'Chlorophyll (green pigment in leaves) traps sunlight.',
+        'Equation: CO₂ + H₂O + Sunlight → Glucose + O₂.',
+        'Leaves are called the “food factories” of the plant!',
+      ],
+      citation: `Source: Science Balbharati • Class 8`,
+    };
+  }
+
+  if (lower.includes('force') || lower.includes('pressure')) {
+    return {
+      heading: 'Force and Pressure Explained:',
+      text: 'A force is a push or pull that can change an object’s speed, direction, or shape. Pressure is the force applied per unit area.',
+      bullets: [
+        'Formula: Pressure = Force ÷ Area (SI unit: Pascal, Pa).',
+        'Smaller area = higher pressure (that’s why a sharp knife cuts easily!).',
+        'School bags have wide straps to spread force over a larger area.',
+      ],
+      citation: `Source: Science Balbharati • Class 8, Chapter 3`,
+    };
+  }
+
+  if (lower.includes('resistance') || lower.includes('ohm') || lower.includes('current') || lower.includes('electric')) {
+    return {
+      heading: 'Electrical Resistance & Current:',
+      text: 'Electric current is the directed flow of free electrons. Resistance is how strongly a conductor opposes that flow.',
+      bullets: [
+        'Wide copper wire = low resistance (electrons flow smoothly).',
+        'Thin nichrome wire = high resistance (turns electricity into heat in an iron or toaster).',
+        'Current formula: I = Q / t (SI unit: Ampere, A).',
+      ],
+      citation: `Source: Science Balbharati • Class 8, Chapter 4, Page 28`,
+    };
+  }
+
+  if (lower.includes('atom') || lower.includes('electron') || lower.includes('proton')) {
+    return {
+      heading: 'Inside the Atom:',
+      text: 'Everything around you is made of tiny particles called atoms. At the center is the nucleus containing protons (+) and neutrons (0), with electrons (−) orbiting outside.',
+      bullets: [
+        'Protons carry positive charge (+); electrons carry negative charge (−).',
+        'In a neutral atom, number of protons = number of electrons.',
+        'Most of an atom is actually empty space!',
+      ],
+      citation: `Source: Science Balbharati • Class 8, Chapter 5`,
+    };
+  }
+
+  if (lower.includes('linear') || lower.includes('equation') || /2x\s*\+\s*3/.test(lower)) {
+    return {
+      heading: 'Solving Linear Equations Step-by-Step:',
+      text: 'Treat an equation like a balanced weighing scale—whatever you do to one side, do to the other.',
+      bullets: [
+        'Example: 2x + 3 = 11',
+        'Subtract 3 from both sides → 2x = 8',
+        'Divide both sides by 2 → x = 4 (Check: 2×4 + 3 = 11 ✓)',
+      ],
+      citation: `Source: Mathematics Balbharati • Class 8, Chapter 4`,
     };
   }
 

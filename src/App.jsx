@@ -11,7 +11,8 @@ import { ProgressPage } from './pages/ProgressPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { FlashcardsPage } from './pages/FlashcardsPage';
-import { DEFAULT_USER, INITIAL_TASKS, TEXTBOOKS, RECENT_ACTIVITY } from './data/unnatiData';
+import { DEFAULT_USER, INITIAL_TASKS, RECENT_ACTIVITY } from './data/unnatiData';
+import { OFFICIAL_CATALOGUE } from './data/catalogue';
 import {
   STORAGE_KEYS,
   loadJSON,
@@ -23,6 +24,13 @@ import {
   loadActivity,
   logActivity,
 } from './services/storageService';
+import {
+  listImportedPdfs,
+  saveImportedPdf,
+  deleteImportedPdf,
+  saveChapterMetadata,
+  getStorageDiagnostics,
+} from './services/indexedDbService';
 import { stopSpeaking } from './services/voiceService';
 
 const VALID_ROUTES = [
@@ -46,8 +54,8 @@ function parseHashRoute() {
   const parts = raw.split('/');
   const route = VALID_ROUTES.includes(parts[0]) ? parts[0] : 'landing';
   if (route === 'reader') {
-    const bookId = TEXTBOOKS.some((b) => b.id === parts[1]) ? parts[1] : 'sci-8';
-    const page = Number(parts[2]) > 0 ? Number(parts[2]) : 28;
+    const bookId = parts[1] || 'sci-8';
+    const page = Number(parts[2]) > 0 ? Number(parts[2]) : 11;
     return { route: 'reader', bookId, page, subject: 'All' };
   }
   if (route === 'library' && parts[1]) {
@@ -79,9 +87,43 @@ export default function App() {
   const [readingProgress, setReadingProgress] = useState(() => loadReadingProgress({}));
   const [quizStats, setQuizStats] = useState(() => loadQuizStats());
   const [customBooks, setCustomBooks] = useState([]);
+  const [storageInfo, setStorageInfo] = useState({ available: false, importedCount: 0, approxBytes: 0 });
   const [activity, setActivity] = useState(() => loadActivity(RECENT_ACTIVITY));
 
-  const allBooks = [...customBooks, ...TEXTBOOKS];
+  const allBooks = [...customBooks, ...OFFICIAL_CATALOGUE];
+
+  // Hydrate persistent imported PDFs from IndexedDB and cache verified chapter metadata
+  useEffect(() => {
+    let activeUrls = [];
+    (async () => {
+      try {
+        // Cache verified chapter mappings in IndexedDB for Phase 9 RAG
+        for (const book of OFFICIAL_CATALOGUE) {
+          if (book.verificationStatus === 'verified-local' && book.chapters?.length) {
+            await saveChapterMetadata(book.id, book.chapters, book.printedPageOffset);
+          }
+        }
+        const saved = await listImportedPdfs();
+        const hydrated = saved
+          .filter((rec) => rec?.blob)
+          .map((rec) => {
+            const url = URL.createObjectURL(rec.blob);
+            activeUrls.push(url);
+            const { blob: _blob, ...meta } = rec;
+            return { ...meta, pdfUrl: url, isCustom: true };
+          });
+        setCustomBooks(hydrated);
+        const diag = await getStorageDiagnostics();
+        setStorageInfo(diag);
+      } catch (err) {
+        console.warn('IndexedDB hydration skipped:', err?.message || err);
+      }
+    })();
+
+    return () => {
+      for (const u of activeUrls) URL.revokeObjectURL(u);
+    };
+  }, []);
 
   const handleLogActivity = (title, subtitle, subject = 'Science') => {
     const updated = logActivity(title, subtitle, subject, RECENT_ACTIVITY);
@@ -134,9 +176,34 @@ export default function App() {
     navigate('reader', { bookId: book.id, page: resolvedPage });
   };
 
-  const handleAddCustomBook = (book) => {
-    setCustomBooks((prev) => [book, ...prev]);
-    handleLogActivity(`Added ${book.title}`, `${book.subject} • ${book.fileSize} PDF`, book.subject);
+  const handleAddCustomBook = async (meta, fileBlob) => {
+    try {
+      await saveImportedPdf(meta, fileBlob);
+      const diag = await getStorageDiagnostics();
+      setStorageInfo(diag);
+    } catch (err) {
+      console.warn('Failed to persist PDF in IndexedDB:', err?.message || err);
+    }
+    const url = URL.createObjectURL(fileBlob);
+    const hydrated = { ...meta, pdfUrl: url, isCustom: true };
+    setCustomBooks((prev) => [hydrated, ...prev]);
+    handleLogActivity(`Imported ${meta.title}`, `${meta.subject} • ${meta.fileSize} (Saved in IndexedDB)`, meta.subject);
+    handleOpenReader(hydrated.id, 1);
+  };
+
+  const handleDeleteCustomBook = async (id) => {
+    try {
+      await deleteImportedPdf(id);
+      const diag = await getStorageDiagnostics();
+      setStorageInfo(diag);
+    } catch (err) {
+      console.warn('Failed to delete PDF from IndexedDB:', err?.message || err);
+    }
+    setCustomBooks((prev) => {
+      const target = prev.find((b) => b.id === id);
+      if (target?.pdfUrl?.startsWith('blob:')) URL.revokeObjectURL(target.pdfUrl);
+      return prev.filter((b) => b.id !== id);
+    });
   };
 
   const handleFocusComplete = (subject, minutes) => {
@@ -144,7 +211,12 @@ export default function App() {
   };
 
   const handleProgressUpdate = (bookId, page, totalPages) => {
-    setReaderState((prev) => (prev.bookId === bookId ? { ...prev, page } : prev));
+    setReaderState((prev) => {
+      if (prev.bookId === bookId && prev.page === page) return prev;
+      return prev.bookId === bookId ? { ...prev, page } : prev;
+    });
+    const cur = readingProgress[bookId];
+    if (cur && cur.page === page && cur.totalPages === totalPages) return;
     const updated = saveBookProgress(bookId, page, totalPages);
     setReadingProgress(updated);
   };
@@ -200,6 +272,7 @@ export default function App() {
   if (route === 'reader') {
     return (
       <ReaderPage
+        key={readerState.bookId}
         bookId={readerState.bookId}
         books={allBooks}
         initialPage={readerState.page}
@@ -296,6 +369,8 @@ export default function App() {
           user={user}
           customBooks={customBooks}
           onAddCustomBook={handleAddCustomBook}
+          onDeleteCustomBook={handleDeleteCustomBook}
+          storageInfo={storageInfo}
           readingProgress={readingProgress}
           initialSubject={librarySubject}
           globalSearch={librarySearch}

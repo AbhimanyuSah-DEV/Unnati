@@ -15,7 +15,7 @@ export const STORAGE_KEYS = {
 
 export function getGeminiApiKey() {
   try {
-    const envKey = import.meta?.env?.VITE_GEMINI_API_KEY;
+    const envKey = import.meta.env.VITE_GEMINI_API_KEY;
     if (envKey && envKey.trim()) return envKey.trim();
     const stored = localStorage.getItem(STORAGE_KEYS.geminiKey);
     return stored ? stored.trim() : '';

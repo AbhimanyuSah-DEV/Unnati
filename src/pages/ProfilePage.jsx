@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { CheckCircle2, Shield, Bell, Lock, LogOut, Save, Sparkles, Eye, EyeOff, Loader2, PlugZap } from 'lucide-react';
 import { STANDARDS, LANGUAGES } from '../data/unnatiData';
 import { getGeminiApiKey, setGeminiApiKey } from '../services/storageService';
+import { testGeminiConnection, getActiveModelName } from '../services/geminiClient';
 
 export function ProfilePage({ user, onUpdateUser, onLogout }) {
   const [form, setForm] = useState({
@@ -16,6 +17,16 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
   const [savedToast, setSavedToast] = useState(false);
   const [geminiKey, setGeminiKeyInput] = useState(() => getGeminiApiKey());
   const [showKey, setShowKey] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
+  const [testResult, setTestResult] = useState(null);
+
+  const handleTestKey = async () => {
+    setTestingKey(true);
+    setTestResult(null);
+    const result = await testGeminiConnection(geminiKey);
+    setTestResult(result);
+    setTestingKey(false);
+  };
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -162,7 +173,7 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
             <div>
               <h3 className="text-[17px] font-bold text-text-primary">AI Engine (Optional Gemini API)</h3>
               <p className="text-[13px] text-text-secondary">
-                Connect your own Gemini API key to enable live textbook explanations, chat, and voice answers. Stored only in your browser.
+                Model: <code className="font-semibold text-text-primary">{getActiveModelName()}</code>. Paste your Gemini key below or set <code className="font-semibold text-text-primary">VITE_GEMINI_API_KEY</code> in <code className="font-semibold text-text-primary">.env.local</code>.
               </p>
             </div>
           </div>
@@ -195,12 +206,22 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
               {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+          <button
+            type="button"
+            disabled={testingKey}
+            onClick={handleTestKey}
+            className="unnati-btn-secondary h-11 px-4 text-[13px] whitespace-nowrap"
+          >
+            {testingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlugZap className="w-4 h-4" />}
+            <span>{testingKey ? 'Testing...' : 'Test'}</span>
+          </button>
           {geminiKey && (
             <button
               type="button"
               onClick={() => {
                 setGeminiKeyInput('');
                 setGeminiApiKey('');
+                setTestResult(null);
               }}
               className="unnati-btn-secondary h-11 px-4 text-[13px]"
             >
@@ -208,6 +229,17 @@ export function ProfilePage({ user, onUpdateUser, onLogout }) {
             </button>
           )}
         </div>
+        {testResult && (
+          <div
+            className={`px-3.5 py-2.5 rounded-[10px] text-[13px] font-semibold border ${
+              testResult.ok
+                ? 'bg-light-green/60 border-primary/30 text-primary'
+                : 'bg-amber-soft border-amber-accent/50 text-amber-dark'
+            }`}
+          >
+            {testResult.message}
+          </div>
+        )}
       </div>
 
       {/* Application Settings */}

@@ -27,6 +27,15 @@ export function PdfViewer({
   const [selectedSnippet, setSelectedSnippet] = useState('');
   const [pillPos, setPillPos] = useState(null);
 
+  const onDocLoadedRef = useRef(onDocLoaded);
+  const onSearchResultsRef = useRef(onSearchResults);
+  useEffect(() => {
+    onDocLoadedRef.current = onDocLoaded;
+  }, [onDocLoaded]);
+  useEffect(() => {
+    onSearchResultsRef.current = onSearchResults;
+  }, [onSearchResults]);
+
   // Load PDF document once per URL
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +52,7 @@ export function PdfViewer({
           return;
         }
         pdfDocRef.current = doc;
-        onDocLoaded?.(doc.numPages);
+        onDocLoadedRef.current?.(doc.numPages);
         setLoadingDoc(false);
       })
       .catch((err) => {
@@ -58,7 +67,6 @@ export function PdfViewer({
       renderTaskRef.current?.cancel?.();
       loadingTask.destroy?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfUrl]);
 
   // Render active page + text layer whenever page or zoom changes

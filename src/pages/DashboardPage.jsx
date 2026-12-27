@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { BookCover } from '../components/BookCover';
 import { SUBJECT_CARDS, RECENT_ACTIVITY } from '../data/unnatiData';
+import { OFFICIAL_CATALOGUE, getChapterForPdfPage, formatPageBadge } from '../data/catalogue';
 
 const SUBJECT_ICONS = {
   Science: FlaskConical,
@@ -39,10 +40,14 @@ export function DashboardPage({
   onOpenQuiz,
 }) {
   const activityFeed = activity && activity.length > 0 ? activity : RECENT_ACTIVITY;
+  const sciBook = OFFICIAL_CATALOGUE.find((b) => b.id === 'sci-8');
   const sciProgress = readingProgress['sci-8'];
-  const continuePage = sciProgress?.page ?? 28;
-  const continueTotal = sciProgress?.totalPages ?? 45;
-  const continuePct = sciProgress?.progress ?? 62;
+  const continuePage = sciProgress?.page ?? sciBook?.lastVisitedPage ?? 11;
+  const continueTotal = sciBook?.pdfPageCount ?? sciProgress?.totalPages ?? 148;
+  const continuePct = Math.max(1, Math.min(100, Math.round((continuePage / continueTotal) * 100)));
+  const activeChapter = getChapterForPdfPage(sciBook, continuePage);
+  const continueChapterTitle = activeChapter?.title || 'Front Matter & Contents';
+  const continueBadge = formatPageBadge(sciBook, continuePage);
   const accuracyPct =
     quizStats && quizStats.totalAnswered > 0
       ? Math.round((quizStats.totalCorrect / quizStats.totalAnswered) * 100)
@@ -78,17 +83,17 @@ export function DashboardPage({
                 </span>
               </div>
               <h2 className="mt-2 text-[22px] sm:text-[26px] font-extrabold text-text-primary leading-tight">
-                Living World
+                {continueChapterTitle}
               </h2>
               <p className="text-[13.5px] text-text-secondary mt-0.5">
-                Science and Technology — {user.standard} • Last visited Page {continuePage} of {continueTotal}
+                {sciBook?.title || 'General Science'} — {user.standard} • {continueBadge} of {continueTotal}
               </p>
 
               {/* Progress Bar */}
               <div className="mt-4 max-w-md">
                 <div className="flex items-center justify-between text-[12px] font-bold mb-1.5">
-                  <span className="text-primary">{continuePct}% completed</span>
-                  <span className="text-text-secondary tabular-nums">Page {continuePage} / {continueTotal}</span>
+                  <span className="text-primary">{continuePct}% through PDF</span>
+                  <span className="text-text-secondary tabular-nums">PDF {continuePage} / {continueTotal}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-border overflow-hidden">
                   <div
